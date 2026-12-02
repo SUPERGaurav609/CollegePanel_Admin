@@ -18,9 +18,6 @@ const reportOptions = [
 ];
 
 const HostelReports = () => {
-  if (!checkPermission('View Hostel Reports')) {
-    return <AccessDenied />;
-  }
   const [reportType, setReportType] = useState('Hostel Occupancy & Rooms');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [loading, setLoading] = useState(false);
@@ -29,10 +26,15 @@ const HostelReports = () => {
 
   // Stats for the top cards
   const [stats, setStats] = useState({ totalCapacity: 0, totalOccupied: 0, available: 0 });
+  const canView = checkPermission('View Hostel Reports') || checkPermission('View Hostels');
 
   useEffect(() => {
-    fetchTopStats();
-  }, []);
+    if (canView) fetchTopStats();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchTopStats = async () => {
     try {
@@ -66,81 +68,84 @@ const HostelReports = () => {
         case 'Student Allotments': {
           const res = await axiosInstance.get('/hostel/allocations?status=All');
           cols = ['Student', 'Enrollment', 'Course', 'Room', 'Status', 'Allotted On'];
-          data = res.data.map(a => ({
-            'Student': a.studentId?.studentName, 'Enrollment': a.studentId?.studentId,
-            'Course': a.studentId?.course,
+          data = (res.data || []).map(a => ({
+            _rawDate: a.allotmentDate || a.createdAt,
+            'Student': a.studentId?.studentName || '-', 'Enrollment': a.studentId?.studentId || '-',
+            'Course': a.studentId?.course || '-',
             'Room': a.roomId ? `${a.roomId.blockName} - ${a.roomId.roomNumber}` : 'N/A',
             'Status': a.status,
-            'Allotted On': new Date(a.dateOfAllotment).toLocaleDateString()
+            'Allotted On': a.allotmentDate ? new Date(a.allotmentDate).toLocaleDateString('en-IN') : '—'
           }));
           break;
         }
         case 'Attendance Records': {
           const res = await axiosInstance.get('/hostel/attendance');
-          const att = res.data.data || res.data;
-          cols = ['Date', 'Student', 'Enrollment', 'Status', 'Remarks'];
-          // Flatten attendance records
-          att.forEach(record => {
-            const dateStr = new Date(record.date).toLocaleDateString();
-            record.records.forEach(r => {
-              data.push({
-                'Date': dateStr,
-                'Student': r.studentId?.studentName,
-                'Enrollment': r.studentId?.studentId,
-                'Status': r.status,
-                'Remarks': r.remarks || ''
-              });
-            });
-          });
+          const att = res.data.data || res.data || [];
+          cols = ['Date', 'Room', 'Student', 'Enrollment', 'Status', 'Remarks'];
+          data = att.map(record => ({
+            _rawDate: record.date,
+            'Date': record.date ? new Date(record.date).toLocaleDateString('en-IN') : '—',
+            'Room': record.roomId ? `${record.roomId.blockName} - ${record.roomId.roomNumber}` : '—',
+            'Student': record.studentId?.studentName || '-',
+            'Enrollment': record.studentId?.studentId || '-',
+            'Status': record.status || 'Present',
+            'Remarks': record.remarks || ''
+          }));
           break;
         }
         case 'Leaves & Outings': {
           const res = await axiosInstance.get('/hostel/leaves');
           cols = ['Student', 'Type', 'Reason', 'From', 'To', 'Status'];
-          data = res.data.map(l => ({
-            'Student': l.studentId?.studentName, 'Type': l.leaveType,
-            'Reason': l.reason, 'From': new Date(l.fromDate).toLocaleDateString(),
-            'To': new Date(l.toDate).toLocaleDateString(), 'Status': l.status
+          data = (res.data || []).map(l => ({
+            _rawDate: l.fromDate || l.createdAt,
+            'Student': l.studentId?.studentName || '-', 'Type': l.type || 'Leave',
+            'Reason': l.reason || '-',
+            'From': l.fromDate ? new Date(l.fromDate).toLocaleDateString('en-IN') : '—',
+            'To': l.toDate ? new Date(l.toDate).toLocaleDateString('en-IN') : '—',
+            'Status': l.status
           }));
           break;
         }
         case 'Visitor Logs': {
           const res = await axiosInstance.get('/hostel/visitors');
           cols = ['Visitor', 'Contact', 'Student', 'Relation', 'Purpose', 'In Time', 'Out Time'];
-          data = res.data.map(v => ({
+          data = (res.data || []).map(v => ({
+            _rawDate: v.inTime || v.createdAt,
             'Visitor': v.visitorName, 'Contact': v.contactNumber,
-            'Student': v.studentId?.studentName, 'Relation': v.relation,
-            'Purpose': v.purpose, 
-            'In Time': new Date(v.inTime).toLocaleString(),
-            'Out Time': v.outTime ? new Date(v.outTime).toLocaleString() : 'Inside'
+            'Student': v.studentId?.studentName || '-', 'Relation': v.relation,
+            'Purpose': v.purpose,
+            'In Time': v.inTime ? new Date(v.inTime).toLocaleString('en-IN') : '—',
+            'Out Time': v.outTime ? new Date(v.outTime).toLocaleString('en-IN') : 'Inside'
           }));
           break;
         }
         case 'Disciplinary Incidents': {
           const res = await axiosInstance.get('/hostel/incidents');
           cols = ['Student', 'Incident Type', 'Date', 'Description', 'Action Taken', 'Status'];
-          data = res.data.map(i => ({
-            'Student': i.studentId?.studentName, 'Incident Type': i.incidentType,
-            'Date': new Date(i.date).toLocaleDateString(), 'Description': i.description,
-            'Action Taken': i.actionTaken, 'Status': i.status
+          data = (res.data || []).map(i => ({
+            _rawDate: i.date || i.createdAt,
+            'Student': i.studentId?.studentName || '-', 'Incident Type': i.incidentType,
+            'Date': i.date ? new Date(i.date).toLocaleDateString('en-IN') : '—', 'Description': i.description,
+            'Action Taken': i.actionTaken || '-', 'Status': i.status
           }));
           break;
         }
         case 'Maintenance Complaints': {
           const res = await axiosInstance.get('/complaints?category=Hostel&limit=1000');
-          const comps = res.data.data || res.data;
+          const comps = res.data.data || res.data || [];
           cols = ['Ticket No', 'Subject', 'Submitted By', 'Priority', 'Status', 'Date', 'Admin Reply'];
           data = comps.map(c => ({
+            _rawDate: c.createdAt,
             'Ticket No': c.complaintId, 'Subject': c.subject, 'Submitted By': c.submittedBy,
             'Priority': c.priority, 'Status': c.status,
-            'Date': new Date(c.createdAt).toLocaleDateString(), 'Admin Reply': c.adminReply || ''
+            'Date': c.createdAt ? new Date(c.createdAt).toLocaleDateString('en-IN') : '—', 'Admin Reply': c.adminReply || ''
           }));
           break;
         }
         case 'Inventory & Assets': {
           const res = await axiosInstance.get('/hostel/inventory');
           cols = ['Asset Name', 'Category', 'Quantity', 'Condition', 'Room/Location', 'Remarks'];
-          data = res.data.map(a => ({
+          data = (res.data || []).map(a => ({
             'Asset Name': a.itemName, 'Category': a.category, 'Quantity': a.quantity,
             'Condition': a.condition, 'Room/Location': a.roomId ? `${a.roomId.blockName}-${a.roomId.roomNumber}` : 'General',
             'Remarks': a.remarks || ''
@@ -149,22 +154,18 @@ const HostelReports = () => {
         }
       }
 
-      // Filter by Date Range if dates are selected
+      // Filter by raw ISO Date Range before stripping helper keys
       if (dateRange.start && dateRange.end && data.length > 0) {
-        const startDate = new Date(dateRange.start).setHours(0,0,0,0);
-        const endDate = new Date(dateRange.end).setHours(23,59,59,999);
+        const startDate = new Date(dateRange.start).setHours(0, 0, 0, 0);
+        const endDate = new Date(dateRange.end).setHours(23, 59, 59, 999);
         data = data.filter(row => {
-          // find any column that looks like a date
-          const dateCols = Object.keys(row).filter(k => k.toLowerCase().includes('date') || k.toLowerCase().includes('time') || k.toLowerCase() === 'from' || k.toLowerCase() === 'allotted on');
-          for (let col of dateCols) {
-            const d = new Date(row[col]);
-            if (!isNaN(d.getTime())) {
-              return d.getTime() >= startDate && d.getTime() <= endDate;
-            }
-          }
-          return true; // if no date found, keep it
+          if (!row._rawDate) return true;
+          const d = new Date(row._rawDate);
+          if (isNaN(d.getTime())) return true;
+          return d.getTime() >= startDate && d.getTime() <= endDate;
         });
       }
+      data = data.map(({ _rawDate, ...rest }) => rest);
 
       setReportColumns(cols);
       setReportData(data);

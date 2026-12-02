@@ -64,7 +64,7 @@ const LibraryReports = () => {
       if (dateRange.start) params.append('startDate', dateRange.start);
       if (dateRange.end) params.append('endDate', dateRange.end);
 
-      const res = await axiosInstance.get(`/library/reports/custom?${params.toString()}`);
+      const res = await axiosInstance.get(`/library/reports/custom?${params.toString()}${!dateRange.start && !dateRange.end ? '&allTime=true' : ''}`);
       setReportData({
         metrics: res.data.metrics || [],
         chartData: res.data.chartData || { title: '', categories: [], series: [] },

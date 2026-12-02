@@ -9,13 +9,16 @@ const MealMenu = () => {
   const [menu, setMenu] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [isSpecial, setIsSpecial] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [newSpecial, setNewSpecial] = useState({
-    day: 'Sunday',
-    breakfast: 'Chole Bhature, Sweet Lassi',
-    lunch: 'Jeera Rice, Butter Roti, Paneer Makhani, Gulab Jamun',
-    snacks: 'Pav Bhaji, Tea',
-    dinner: 'Special Veg Pulao, Dal Fry, Roti, Ice Cream'
+    day: 'Monday',
+    breakfast: '',
+    lunch: '',
+    snacks: '',
+    dinner: ''
   });
 
   const fetchMenu = async () => {
@@ -34,26 +37,71 @@ const MealMenu = () => {
     fetchMenu();
   }, []);
 
-  const handlePublish = () => {
-    toast.success('Weekly mess menu published and student notification broadcasted!');
+  const handlePublish = async () => {
+    try {
+      setPublishing(true);
+      const res = await axiosInstance.post('/mess/menu/publish');
+      toast.success(res.data?.message || 'Weekly mess menu published and broadcasted!');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to publish menu');
+    } finally {
+      setPublishing(false);
+    }
   };
 
-  const handleAddSpecial = async (e) => {
+  const openAddModal = () => {
+    setEditingId(null);
+    setIsSpecial(false);
+    setNewSpecial({
+      day: 'Monday',
+      breakfast: '',
+      lunch: '',
+      snacks: '',
+      dinner: ''
+    });
+    setShowAddModal(true);
+  };
+
+  const openEditModal = (item) => {
+    setEditingId(item._id);
+    setIsSpecial(false);
+    setNewSpecial({
+      day: item.day || 'Monday',
+      breakfast: item.breakfast || '',
+      lunch: item.lunch || '',
+      snacks: item.snacks || '',
+      dinner: item.dinner || ''
+    });
+    setShowAddModal(true);
+  };
+
+  const handleSaveMenu = async (e) => {
     e.preventDefault();
     try {
       setIsSubmitting(true);
-      await axiosInstance.post('/mess/menu', {
-        day: newSpecial.day + ' (Special)',
+      const finalDay = !editingId && isSpecial && !newSpecial.day.includes('(Special)')
+        ? `${newSpecial.day} (Special)`
+        : newSpecial.day;
+      const payload = {
+        day: finalDay,
         breakfast: newSpecial.breakfast,
         lunch: newSpecial.lunch,
         snacks: newSpecial.snacks,
         dinner: newSpecial.dinner
-      });
-      toast.success('Special meal menu successfully configured!');
+      };
+
+      if (editingId) {
+        await axiosInstance.put(`/mess/menu/${editingId}`, payload);
+        toast.success('Meal menu updated successfully!');
+      } else {
+        await axiosInstance.post('/mess/menu', payload);
+        toast.success('Meal menu added successfully!');
+      }
       setShowAddModal(false);
+      setEditingId(null);
       fetchMenu();
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Error adding menu');
+      toast.error(error.response?.data?.message || 'Error saving menu');
     } finally {
       setIsSubmitting(false);
     }
@@ -89,11 +137,11 @@ const MealMenu = () => {
           <p className="text-[12px] text-gray-500 mt-0.5 font-medium">Design weekly meal rotations and publish holiday banquet updates</p>
         </div>
         <div className="flex gap-3">
-          <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-            <Plus size={15} /> Add Special Meal
+          <button onClick={openAddModal} className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+            <Plus size={15} /> Add Meal Menu
           </button>
-          <button onClick={handlePublish} className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-lg text-[13px] font-semibold flex items-center gap-2 transition-colors">
-            <Save size={16} /> Publish & Broadcast
+          <button onClick={handlePublish} disabled={publishing} className="bg-primary hover:bg-primary-hover disabled:opacity-50 text-white px-5 py-2.5 rounded-lg text-[13px] font-semibold flex items-center gap-2 transition-colors">
+            <Save size={16} /> {publishing ? 'Publishing...' : 'Publish & Broadcast'}
           </button>
         </div>
       </div>
@@ -125,7 +173,7 @@ const MealMenu = () => {
                   <td className="py-4 px-6 text-[13px] text-gray-600 font-medium">{item.snacks}</td>
                   <td className="py-4 px-6 text-[13px] text-gray-600 font-medium">{item.dinner}</td>
                   <td className="py-4 px-6 flex gap-2">
-                    <button className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors" title="Edit Day Menu"><Edit2 size={15} /></button>
+                    <button onClick={() => openEditModal(item)} className="p-1.5 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors" title="Edit Day Menu"><Edit2 size={15} /></button>
                     <button onClick={() => handleDelete(item._id)} className="p-1.5 hover:bg-red-50 rounded-lg text-red-600 transition-colors" title="Delete Menu"><Trash2 size={15} /></button>
                   </td>
                 </tr>
@@ -140,10 +188,10 @@ const MealMenu = () => {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-xl animate-in fade-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <h3 className="font-bold text-gray-800 text-[15px]">Configure Special Meal</h3>
+              <h3 className="font-bold text-gray-800 text-[15px]">{editingId ? 'Edit Meal Menu' : 'Configure Meal Menu'}</h3>
               <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600 text-lg font-semibold">&times;</button>
             </div>
-            <form onSubmit={handleAddSpecial} className="p-6 space-y-4">
+            <form onSubmit={handleSaveMenu} className="p-6 space-y-4">
               <div>
                 <label className="block text-[12px] font-semibold text-gray-600 mb-1">Occasion / Day</label>
                 <input 
@@ -151,9 +199,15 @@ const MealMenu = () => {
                   required
                   value={newSpecial.day}
                   onChange={(e) => setNewSpecial({...newSpecial, day: e.target.value})}
-                  placeholder="e.g. Festival Banquet / Sunday Feast"
+                  placeholder="e.g. Monday or Sunday Feast"
                   className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px]"
                 />
+                {!editingId && (
+                  <label className="inline-flex items-center gap-2 mt-2 text-[12px] text-gray-600 cursor-pointer">
+                    <input type="checkbox" checked={isSpecial} onChange={(e) => setIsSpecial(e.target.checked)} className="rounded text-primary" />
+                    <span>Mark as Special Occasion Menu</span>
+                  </label>
+                )}
               </div>
 
               <div>
@@ -213,7 +267,7 @@ const MealMenu = () => {
                   disabled={isSubmitting}
                   className="flex-1 py-2.5 bg-primary hover:bg-primary-hover disabled:opacity-50 text-white rounded-lg text-[13px] font-semibold"
                 >
-                  {isSubmitting ? 'Saving...' : 'Save Banquet Menu'}
+                  {isSubmitting ? 'Saving...' : editingId ? 'Update Menu' : 'Save Meal Menu'}
                 </button>
               </div>
             </form>

@@ -12,9 +12,6 @@ const ROOM_TYPES = ['AC', 'Non-AC'];
 const ROOM_STATUSES = ['Available', 'Full', 'Maintenance'];
 
 const Rooms = () => {
-  if (!checkPermission('Manage Rooms')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterBlock, setFilterBlock] = useState('All');
   const [filterType, setFilterType] = useState('All');
@@ -29,14 +26,18 @@ const Rooms = () => {
   const [blockSearch, setBlockSearch] = useState('');
   const [showBlockDropdown, setShowBlockDropdown] = useState(false);
 
-
   // Edit modal
   const [showEditModal, setShowEditModal] = useState(false);
   const [editRoom, setEditRoom] = useState(null);
+  const canManage = checkPermission('Manage Rooms');
 
   useEffect(() => {
-    fetchRooms();
-  }, []);
+    if (canManage) fetchRooms();
+  }, [canManage]);
+
+  if (!canManage) {
+    return <AccessDenied />;
+  }
 
   const fetchRooms = async () => {
     try {

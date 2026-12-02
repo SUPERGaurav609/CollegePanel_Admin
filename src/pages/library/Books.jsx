@@ -13,9 +13,6 @@ import { checkPermission } from '../../utils/checkPermission';
 import AccessDenied from '../../components/AccessDenied';
 
 const Books = () => {
-  if (!checkPermission('View Books') && !checkPermission('Add Book') && !checkPermission('Edit Book')) {
-    return <AccessDenied />;
-  }
   const [searchParams, setSearchParams] = useSearchParams();
   const initialFilter = searchParams.get('filter') || 'all';
   const initialTab = searchParams.get('tab') || 'inventory';
@@ -51,17 +48,24 @@ const Books = () => {
   });
 
   const [categories, setCategories] = useState(['All', 'Journals', 'Magazines', 'Reference Books']);
+  const canViewBooks = checkPermission('View Books') || checkPermission('Add Book') || checkPermission('Edit Book');
 
   useEffect(() => {
-    fetchBooks();
-    fetchCategories();
-  }, [page, limit, search, filterCategory, stockFilter]);
+    if (canViewBooks) {
+      fetchBooks();
+      fetchCategories();
+    }
+  }, [page, limit, search, filterCategory, stockFilter, canViewBooks]);
 
   useEffect(() => {
-    if (activeSubTab === 'issued') {
+    if (canViewBooks && activeSubTab === 'issued') {
       fetchActiveIssues();
     }
-  }, [activeSubTab, issuedSearch]);
+  }, [activeSubTab, issuedSearch, canViewBooks]);
+
+  if (!canViewBooks) {
+    return <AccessDenied />;
+  }
 
   const fetchBooks = async () => {
     try {
@@ -110,9 +114,16 @@ const Books = () => {
   };
 
   const handleQuickReturn = async (txn) => {
+    const today = new Date();
+    const due = txn.dueDate ? new Date(txn.dueDate) : today;
+    const lateDays = today > due ? Math.floor((today - due) / (1000 * 60 * 60 * 24)) : 0;
+    const overdueFine = lateDays * 10;
+
     const result = await Swal.fire({
       title: 'Confirm Return',
-      text: `Return "${txn.bookId?.title || 'this book'}" borrowed by ${txn.memberName || txn.studentId?.studentName || 'Student'}?`,
+      text: overdueFine > 0
+        ? `Return "${txn.bookId?.title || 'this book'}"? Book is ${lateDays} day(s) overdue (₹${overdueFine} will be posted as pending due).`
+        : `Return "${txn.bookId?.title || 'this book'}" borrowed by ${txn.memberName || txn.studentId?.studentName || 'Student'}?`,
       icon: 'question',
       showCancelButton: true,
       confirmButtonText: 'Yes, Return Book',
@@ -125,10 +136,11 @@ const Books = () => {
       await axiosInstance.post('/library/return', {
         transactionId: txn._id,
         condition: 'Good',
-        fineAmount: 0,
+        fineAmount: overdueFine,
+        fineAction: overdueFine > 0 ? 'pay_later' : 'none',
         remarks: 'Quick return from inventory catalog'
       });
-      toast.success('Book returned successfully');
+      toast.success(overdueFine > 0 ? `Book returned & ₹${overdueFine} fine added to dues` : 'Book returned successfully');
       fetchBooks();
       if (activeSubTab === 'issued') fetchActiveIssues();
       setShowIssuedModal(false);
@@ -265,30 +277,42 @@ const Books = () => {
     reader.readAsBinaryString(file);
   };
 
-  const handleExport = () => {
-    if (books.length === 0) {
-      toast.error('No books to export');
-      return;
+  const handleExport = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (search) params.append('search', search);
+      if (filterCategory && filterCategory !== 'All') params.append('category', filterCategory);
+      if (stockFilter && stockFilter !== 'all') params.append('stockFilter', stockFilter);
+      params.append('page', 1);
+      params.append('limit', 5000);
+      const res = await axiosInstance.get(`/library/books?${params.toString()}`);
+      const allBooks = res.data?.books || books;
+      if (allBooks.length === 0) {
+        toast.error('No books to export');
+        return;
+      }
+
+      const exportData = allBooks.map(book => ({
+        'Accession No': book.accessionNo,
+        'Book Title': book.title,
+        'Author': book.author,
+        'ISBN': book.isbn || '',
+        'Category': book.category,
+        'Total Copies': book.totalCopies,
+        'Available Copies': book.availableCopies,
+        'Price': book.price || 0,
+        'Shelf': book.shelf || '',
+        'Rack': book.rack || '',
+        'Status': book.status
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(exportData);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Books');
+      XLSX.writeFile(workbook, 'Library_Books_Inventory.xlsx');
+    } catch (err) {
+      toast.error('Failed to export books');
     }
-
-    const exportData = books.map(book => ({
-      'Accession No': book.accessionNo,
-      'Book Title': book.title,
-      'Author': book.author,
-      'ISBN': book.isbn || '',
-      'Category': book.category,
-      'Total Copies': book.totalCopies,
-      'Available Copies': book.availableCopies,
-      'Price': book.price || 0,
-      'Shelf': book.shelf || '',
-      'Rack': book.rack || '',
-      'Status': book.status
-    }));
-
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Books');
-    XLSX.writeFile(workbook, 'Library_Books_Inventory.xlsx');
   };
 
   return (
@@ -767,7 +791,9 @@ const Books = () => {
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">Category *</label>
                   <select value={formData.category} onChange={(e) => setFormData({...formData, category: e.target.value})} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
-                    {categories.filter(c => c !== 'All').map(c => <option key={c} value={c}>{c}</option>)}
+                    {[...new Set([formData.category, ...categories].filter(c => c && c !== 'All'))].map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
                   </select>
                 </div>
                 <div>

@@ -10,9 +10,6 @@ import SkeletonLoader from '../../components/SkeletonLoader';
 const HCReact = HighchartsReact.default || HighchartsReact;
 
 const HostelWardenDashboard = () => {
-  if (!checkPermission('View Hostels')) {
-    return <AccessDenied />;
-  }
   const [data, setData] = useState({
     totalCapacity: 0,
     occupiedBeds: 0,
@@ -28,19 +25,33 @@ const HostelWardenDashboard = () => {
   const [blockCategories, setBlockCategories] = useState([]);
   const [blockOccupied, setBlockOccupied] = useState([]);
   const [blockAvailable, setBlockAvailable] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const canView = checkPermission('View Hostels');
 
   useEffect(() => {
-    fetchHostelData();
-  }, []);
+    if (canView) fetchHostelData();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchHostelData = async () => {
     try {
       setLoading(true);
-      // Fetch rooms and allocations
-      const resRooms = await axiosInstance.get('/hostel/rooms');
-      // Fetch dashboard stats
-      const resStats = await axiosInstance.get('/hostel/dashboard/stats');
+      const [resRooms, resStats, resMe] = await Promise.all([
+        axiosInstance.get('/hostel/rooms'),
+        axiosInstance.get('/hostel/dashboard/stats'),
+        axiosInstance.get('/college-admin/me').catch(() => ({ data: {} }))
+      ]);
+      const cd = resMe.data?.collegeDetails || {};
+      const liveContacts = [
+        { role: 'College Office', contact: cd.contactNumber || 'Not Configured' },
+        { role: cd.principalName ? `Principal (${cd.principalName})` : 'College Admin Desk', contact: cd.adminMobile || cd.officialEmail || 'Not Configured' },
+        { role: 'Official Support Email', contact: cd.officialEmail || 'Not Configured' }
+      ];
+      setContacts(liveContacts);
       
       const { rooms, allocations: recentAllocations, blockData } = resRooms.data;
       const { stats, checkInOutLogs: recentLogs } = resStats.data;
@@ -175,13 +186,9 @@ const HostelWardenDashboard = () => {
         </div>
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h3 className="text-[14px] font-bold text-gray-800 mb-4 font-semibold uppercase tracking-wider">Emergency Contacts</h3>
+          <h3 className="text-[14px] font-bold text-gray-800 mb-4 font-semibold uppercase tracking-wider">Emergency & College Contacts</h3>
           <div className="space-y-3">
-            {[
-              { role: 'Campus Security Gate 1', contact: '+91 9988776655' },
-              { role: 'Local Hospital / Ambulance', contact: '0265-223344' },
-              { role: 'Hostel Maintenance Head', contact: '+91 8877665544' }
-            ].map((item, idx) => (
+            {contacts.map((item, idx) => (
               <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg text-[13px] border border-gray-100">
                 <span className="font-semibold text-gray-700">{item.role}</span>
                 <span className="font-bold text-primary">{item.contact}</span>

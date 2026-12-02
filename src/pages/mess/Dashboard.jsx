@@ -12,7 +12,15 @@ const MessDashboard = () => {
   const [stats, setStats] = useState({
     activeMembers: 0,
     lowStockItems: 0,
-    todaysMenu: null
+    pendingPurchases: 0,
+    estimatedDailyCost: 0,
+    todaysMenu: null,
+    weeklySeries: {
+      categories: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      breakfast: [0, 0, 0, 0, 0, 0, 0],
+      lunch: [0, 0, 0, 0, 0, 0, 0],
+      dinner: [0, 0, 0, 0, 0, 0, 0]
+    }
   });
   const [loading, setLoading] = useState(true);
 
@@ -21,7 +29,7 @@ const MessDashboard = () => {
       try {
         setLoading(true);
         const res = await axiosInstance.get('/mess/dashboard-stats');
-        setStats(res.data);
+        setStats(prev => ({ ...prev, ...res.data }));
       } catch (error) {
         toast.error('Failed to load dashboard data');
       } finally {
@@ -34,19 +42,19 @@ const MessDashboard = () => {
   const statCards = [
     { label: 'Total Mess Students', value: stats.activeMembers, icon: Users, color: 'bg-blue-50', iconColor: 'text-blue-500' },
     { label: 'Low Stock Alerts', value: `${stats.lowStockItems} Items`, icon: AlertTriangle, color: 'bg-red-50', iconColor: 'text-red-500' },
-    { label: 'Pending Purchases', value: '3 Requests', icon: ShoppingBag, color: 'bg-orange-50', iconColor: 'text-orange-500' },
-    { label: 'Daily Cost (Est.)', value: '₹14,500', icon: ClipboardList, color: 'bg-teal-50', iconColor: 'text-teal-500' },
+    { label: 'Pending Purchases', value: `${stats.pendingPurchases ?? 0} Requests`, icon: ShoppingBag, color: 'bg-orange-50', iconColor: 'text-orange-500' },
+    { label: 'Daily Cost (Est.)', value: `₹${(stats.estimatedDailyCost || 0).toLocaleString('en-IN')}`, icon: ClipboardList, color: 'bg-teal-50', iconColor: 'text-teal-500' },
   ];
 
   const consumptionOptions = {
     chart: { type: 'column', height: 260, backgroundColor: 'transparent' },
     title: { text: '' },
-    xAxis: { categories: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+    xAxis: { categories: stats.weeklySeries?.categories || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
     yAxis: { title: { text: 'Students Served' } },
     series: [
-      { name: 'Breakfast', data: [310, 315, 305, 320, 312, 280, 290], color: '#3B82F6' },
-      { name: 'Lunch', data: [340, 335, 345, 330, 342, 300, 310], color: '#10B981' },
-      { name: 'Dinner', data: [320, 325, 315, 330, 320, 290, 300], color: 'var(--color-primary)' }
+      { name: 'Breakfast', data: stats.weeklySeries?.breakfast || [], color: '#3B82F6' },
+      { name: 'Lunch', data: stats.weeklySeries?.lunch || [], color: '#10B981' },
+      { name: 'Dinner', data: stats.weeklySeries?.dinner || [], color: 'var(--color-primary)' }
     ],
     credits: { enabled: false }
   };

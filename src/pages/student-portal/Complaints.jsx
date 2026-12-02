@@ -8,6 +8,7 @@ const Complaints = () => {
   const [complaints, setComplaints] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [newComplaint, setNewComplaint] = useState({
     type: 'IT Support',
     desc: '',
@@ -28,11 +29,18 @@ const Complaints = () => {
 
   const handleApply = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    const categoryMap = {
+      'IT Support': 'IT',
+      'Infrastructure': 'Maintenance',
+      'Academic': 'Academics',
+      'Hostel': 'Hostel',
+      'Mess / Food': 'Food'
+    };
     try {
+      setSubmitting(true);
       await axiosInstance.post('/student-portal/complaints', {
-        category: newComplaint.type === 'IT Support' ? 'IT' :
-                  newComplaint.type === 'Infrastructure' ? 'Maintenance' :
-                  newComplaint.type === 'Academic' ? 'Academics' : 'Hostel',
+        category: categoryMap[newComplaint.type] || 'Other',
         description: newComplaint.desc
       });
       setShowModal(false);
@@ -41,7 +49,9 @@ const Complaints = () => {
       fetchComplaints();
     } catch (error) {
       toast.error('Failed to file complaint');
-    } finally { setLoading(false); }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   
@@ -77,6 +87,7 @@ const Complaints = () => {
               <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                 item.status === 'Resolved' ? 'bg-green-50 text-green-700 border border-green-100' :
                 item.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                item.status === 'Rejected' ? 'bg-red-50 text-red-700 border border-red-100' :
                 'bg-yellow-50 text-yellow-700 border border-yellow-100'
               }`}>
                 {item.status}
@@ -109,7 +120,8 @@ const Complaints = () => {
                   <option value="IT Support">IT Support (WiFi/Portal)</option>
                   <option value="Infrastructure">Infrastructure (Light/Fan/Civil)</option>
                   <option value="Academic">Academic (Syllabus/Marks)</option>
-                  <option value="Hostel / Mess">Hostel / Mess</option>
+                  <option value="Hostel">Hostel Room / Facility</option>
+                  <option value="Mess / Food">Mess / Food Quality</option>
                 </select>
               </div>
 

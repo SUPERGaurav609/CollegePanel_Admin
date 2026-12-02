@@ -25,13 +25,26 @@ const PrivateRoute = ({ children }) => {
     return <Navigate to="/library/dashboard" replace />;
   }
 
-  // Protect hostel warden routes
-  if ((roleLower === 'hostel' || roleLower.includes('warden')) && !path.startsWith('/hostel-warden') && path !== '/profile') {
+  // Protect hostel warden routes (allow hostel-warden, hostel, mess, complaints, and profile)
+  if ((roleLower === 'hostel' || roleLower.includes('warden')) &&
+      !path.startsWith('/hostel-warden') &&
+      path !== '/hostel' &&
+      !path.startsWith('/mess') &&
+      path !== '/complaints' &&
+      path !== '/profile') {
     return <Navigate to="/hostel-warden/dashboard" replace />;
   }
 
-  // Protect teacher portal routes
-  if ((roleLower === 'teacher' || roleLower === 'teacher role') && !path.startsWith('/teacher') && path !== '/profile') {
+  // Protect mess manager routes
+  if ((roleLower === 'mess manager' || roleLower === 'mess') &&
+      !path.startsWith('/mess') &&
+      path !== '/profile') {
+    return <Navigate to="/mess/dashboard" replace />;
+  }
+
+  // Protect teacher portal routes (allow HOD-designated teachers onto HOD modules as well)
+  const isHodUser = roleLower === 'hod' || String(adminInfo.designation || '').toLowerCase() === 'hod';
+  if ((roleLower === 'teacher' || roleLower === 'teacher role') && !isHodUser && !path.startsWith('/teacher') && path !== '/profile') {
     return <Navigate to="/teacher-portal/dashboard" replace />;
   }
 

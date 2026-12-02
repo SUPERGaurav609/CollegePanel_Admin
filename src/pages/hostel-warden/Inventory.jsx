@@ -12,9 +12,6 @@ const CATEGORIES = ['Furniture', 'Bedding', 'Electrical', 'Plumbing', 'Cleaning'
 const CONDITIONS = ['Good', 'Needs Repair', 'Damaged'];
 
 const Inventory = () => {
-  if (!checkPermission('Manage Rooms')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
   const [filterCondition, setFilterCondition] = useState('All');
@@ -23,14 +20,20 @@ const Inventory = () => {
   const [loading, setLoading] = useState(true);
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingAssetId, setEditingAssetId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [newAsset, setNewAsset] = useState({
     itemName: '', category: 'Furniture', quantity: 1, condition: 'Good', roomId: '', remarks: ''
   });
+  const canManage = checkPermission('Manage Rooms') || checkPermission('Manage Hostel Inventory');
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (canManage) fetchData();
+  }, [canManage]);
+
+  if (!canManage) {
+    return <AccessDenied />;
+  }
 
   const fetchData = async () => {
     try {
@@ -61,20 +64,40 @@ const Inventory = () => {
     return nameMatch && catMatch && condMatch;
   });
 
-  // ── Add Asset ──────────────────────────────────────────────────────
-  const handleAddAsset = async (e) => {
+  // ── Add / Edit Asset ───────────────────────────────────────────────
+  const openEditModal = (asset) => {
+    setEditingAssetId(asset._id);
+    setNewAsset({
+      itemName: asset.itemName || '',
+      category: asset.category || 'Furniture',
+      quantity: asset.quantity || 1,
+      condition: asset.condition || 'Good',
+      roomId: asset.roomId?._id || asset.roomId || '',
+      remarks: asset.remarks || ''
+    });
+    setShowAddModal(true);
+  };
+
+  const handleSaveAsset = async (e) => {
     e.preventDefault();
     if (!newAsset.itemName || newAsset.quantity < 1) return toast.error('Check required fields');
     try {
       setSubmitting(true);
-      const res = await axiosInstance.post('/hostel/inventory', newAsset);
-      const created = res.data.asset || res.data;
-      setAssets(prev => [created, ...prev]);
-      toast.success(`Asset "${created.itemName}" added`);
+      if (editingAssetId) {
+        await axiosInstance.put(`/hostel/inventory/${editingAssetId}`, newAsset);
+        toast.success(`Asset "${newAsset.itemName}" updated`);
+        fetchData();
+      } else {
+        const res = await axiosInstance.post('/hostel/inventory', newAsset);
+        const created = res.data.asset || res.data;
+        setAssets(prev => [created, ...prev]);
+        toast.success(`Asset "${created.itemName}" added`);
+      }
       setShowAddModal(false);
+      setEditingAssetId(null);
       setNewAsset({ itemName: '', category: 'Furniture', quantity: 1, condition: 'Good', roomId: '', remarks: '' });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Error adding asset');
+      toast.error(error.response?.data?.message || 'Error saving asset');
     } finally {
       setSubmitting(false);
     }
@@ -248,6 +271,9 @@ const Inventory = () => {
                       >
                         {CONDITIONS.map(c => <option key={c} value={c}>{c}</option>)}
                       </select>
+                      <button onClick={() => openEditModal(item)} className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600 transition-colors" title="Edit Asset">
+                        <PenTool size={14} />
+                      </button>
                       <button onClick={() => handleDelete(item)} className="p-1.5 hover:bg-red-50 rounded-lg text-red-500 transition-colors" title="Delete Asset">
                         <Trash2 size={14} />
                       </button>
@@ -279,10 +305,10 @@ const Inventory = () => {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-xl">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <h3 className="font-bold text-gray-800 text-[15px]">Add Inventory Asset</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+              <h3 className="font-bold text-gray-800 text-[15px]">{editingAssetId ? 'Edit Inventory Asset' : 'Add Inventory Asset'}</h3>
+              <button onClick={() => { setShowAddModal(false); setEditingAssetId(null); }} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
             </div>
-            <form onSubmit={handleAddAsset} className="p-6 space-y-4">
+            <form onSubmit={handleSaveAsset} className="p-6 space-y-4">
               {/* Asset Name */}
               <div>
                 <label className="block text-[12px] font-semibold text-gray-600 mb-1">Asset Name *</label>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Download, AlertCircle, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import * as XLSX from 'xlsx';
 import axiosInstance from '../../utils/axiosInstance';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
@@ -12,8 +13,8 @@ const Complaints = () => {
   const fetchComplaints = async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get('/complaints?category=Food');
-      setComplaints(res.data.data);
+      const res = await axiosInstance.get('/complaints?category=Food&limit=100');
+      setComplaints(res.data?.data || []);
     } catch (error) {
       toast.error('Failed to load mess complaints');
     } finally {
@@ -27,8 +28,25 @@ const Complaints = () => {
 
   const filtered = complaints.filter(c => {
     return c.submittedBy?.toLowerCase().includes(search.toLowerCase()) || 
-           c.subject?.toLowerCase().includes(search.toLowerCase());
+           c.subject?.toLowerCase().includes(search.toLowerCase()) ||
+           c.description?.toLowerCase().includes(search.toLowerCase());
   });
+
+  const handleExport = () => {
+    if (filtered.length === 0) return toast.error('No complaints to export');
+    const data = filtered.map(c => ({
+      'Ticket No': c.complaintId,
+      'Student Name': c.submittedBy,
+      'Subject': c.subject,
+      'Description': c.description,
+      'Status': c.status,
+      'Date': new Date(c.createdAt).toLocaleDateString('en-IN')
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Mess_Complaints');
+    XLSX.writeFile(wb, `Mess_Complaints_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
 
   const handleResolve = async (id) => {
     try {
@@ -48,7 +66,7 @@ const Complaints = () => {
           <h2 className="text-[16px] font-bold text-gray-800">Food & Mess Complaints</h2>
           <p className="text-[12px] text-gray-500 mt-0.5 font-medium">Verify daily raw hygiene standards, quantity feedbacks, and post resolution logs</p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+        <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">
           <Download size={15} /> Export Tickets
         </button>
       </div>

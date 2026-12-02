@@ -8,9 +8,6 @@ import AccessDenied from '../../components/AccessDenied';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
 const Notices = () => {
-  if (!checkPermission('View Hostels')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -25,15 +22,20 @@ const Notices = () => {
   });
 
   const [viewNotice, setViewNotice] = useState(null);
+  const canView = checkPermission('View Hostels') || checkPermission('Add Hostel Notice') || checkPermission('View Notices');
 
   useEffect(() => {
-    fetchNotices();
-  }, []);
+    if (canView) fetchNotices();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchNotices = async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get('/notices');
+      const res = await axiosInstance.get('/notices?limit=100&targetAudience=Hostel Residents');
       // Only keep notices targeted to Hostel Residents
       const hostelNotices = (res.data.data || []).filter(n => n.targetAudience === 'Hostel Residents');
       setNotices(hostelNotices);

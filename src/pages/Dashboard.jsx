@@ -5,7 +5,7 @@ import {
   Bed, ShieldAlert, AlertCircle,
   BookMarked,
   Megaphone, UserPlus,
-  ArrowUpRight, Activity
+  ArrowUpRight, Activity, Crown, Lock
 } from 'lucide-react';
 import Highcharts from 'highcharts';
 import HighchartsReact from 'highcharts-react-official';
@@ -18,16 +18,21 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const CHART_COLORS = ['var(--color-primary)', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#F97316'];
 
 // ── Reusable Stat Card ───────────────────────────────────────────────────────
-const StatCard = ({ icon: Icon, label, value, sub, color, bg, to }) => (
+const StatCard = ({ icon: Icon, label, value, sub, color, bg, to, isPremium = false }) => (
   <Link
     to={to || '#'}
-    className="group bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-gray-200 transition-all flex items-center gap-3.5 cursor-pointer"
+    className="group bg-white p-4 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-gray-200 transition-all flex items-center gap-3.5 cursor-pointer relative"
   >
     <div className={`w-11 h-11 rounded-xl ${bg} flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform`}>
       <Icon size={20} className={color} />
     </div>
     <div className="flex-1 min-w-0">
-      <p className="text-[11px] text-gray-400 font-semibold leading-tight">{label}</p>
+      <div className="flex items-center gap-1.5">
+        <p className="text-[11px] text-gray-400 font-semibold leading-tight truncate">{label}</p>
+        {isPremium && (
+          <Crown size={12} className="text-amber-500 fill-amber-400 flex-shrink-0" title="Premium Feature" />
+        )}
+      </div>
       <h3 className="text-[24px] font-bold text-gray-800 leading-tight mt-0.5">{value ?? 0}</h3>
       {sub && <p className="text-[11px] text-gray-400 font-medium">{sub}</p>}
     </div>
@@ -50,6 +55,7 @@ const baseChart = (overrides = {}) => ({
 });
 
 import { checkPermission } from '../utils/checkPermission';
+import { isModuleUnlocked } from '../utils/moduleAccess';
 import { useNavigate } from 'react-router-dom';
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -59,14 +65,25 @@ const Dashboard = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
+    const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
+    const rLower = (adminInfo.role || '').toLowerCase();
+    if (rLower === 'student') {
+      navigate('/student/dashboard', { replace: true });
+      return;
+    }
+    if (rLower === 'teacher' || rLower === 'teacher role') {
+      navigate('/teacher-portal/dashboard', { replace: true });
+      return;
+    }
     if (!checkPermission('View Dashboard') && !checkPermission('View Analytics')) {
       if (checkPermission('View Students')) navigate('/students', { replace: true });
       else if (checkPermission('View Teachers')) navigate('/teachers', { replace: true });
       else if (checkPermission('View Employees')) navigate('/employees', { replace: true });
-      else if (checkPermission('View Admissions')) navigate('/admissions', { replace: true });
+      else if (checkPermission('View Admissions')) navigate('/admissions/dashboard', { replace: true });
       else if (checkPermission('View Courses') || checkPermission('View Departments')) navigate('/academics', { replace: true });
-      else if (checkPermission('View Books')) navigate('/library', { replace: true });
-      else if (checkPermission('View Hostels')) navigate('/hostel', { replace: true });
+      else if (checkPermission('View Books')) navigate('/library/dashboard', { replace: true });
+      else if (checkPermission('View Hostels')) navigate('/hostel-warden/dashboard', { replace: true });
+      else if (checkPermission('View Mess')) navigate('/mess/dashboard', { replace: true });
       else if (checkPermission('View Security Dashboard')) navigate('/security/dashboard', { replace: true });
       else if (checkPermission('View All Reports')) navigate('/reports', { replace: true });
       else navigate('/profile', { replace: true });
@@ -173,8 +190,8 @@ const Dashboard = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard icon={UserPlus}     label="Total Admissions"    value={d.totalAdmissions}  sub="All stages"                      color="text-cyan-600"    bg="bg-cyan-50"    to="/admissions/dashboard" />
         <StatCard icon={Activity}     label="New Applications"    value={d.newApplications}  sub="This month"                      color="text-pink-600"    bg="bg-pink-50"    to="/admissions/applications" />
-        <StatCard icon={Bed}          label="Hostel Occupancy"    value={`${hostelOccupancyPct}%`} sub="Beds occupied"            color="text-indigo-600"  bg="bg-indigo-50"  to="/hostel-warden/dashboard" />
-        <StatCard icon={AlertCircle}  label="Open Complaints"     value={d.pendingComplaints} sub="Pending / In-Progress"         color="text-orange-600"  bg="bg-orange-50"  to="/complaints" />
+        <StatCard icon={Bed}          label="Hostel Occupancy"    value={isModuleUnlocked('hostel') ? `${hostelOccupancyPct}%` : 'Locked'} sub={isModuleUnlocked('hostel') ? 'Beds occupied' : 'Premium Module'} color="text-indigo-600"  bg="bg-indigo-50"  to="/hostel-warden/dashboard" isPremium />
+        <StatCard icon={AlertCircle}  label="Open Complaints"     value={isModuleUnlocked('complaints') ? d.pendingComplaints : 'Locked'} sub={isModuleUnlocked('complaints') ? 'Pending / In-Progress' : 'Premium Module'} color="text-orange-600"  bg="bg-orange-50"  to="/complaints" isPremium />
       </div>
 
       {/* ── Row 2: Monthly Trend + Complaint Donut ──────────────────────── */}
@@ -250,24 +267,38 @@ const Dashboard = () => {
           <div className="flex items-center gap-2 mb-3">
             <div className="p-2 rounded-xl bg-amber-50"><BookOpen size={16} className="text-amber-600" /></div>
             <h3 className="text-[14px] font-bold text-gray-800">Library</h3>
+            <span className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold" title="Premium Feature">
+              {isModuleUnlocked('library') ? <Crown size={10} className="text-amber-500 fill-amber-400" /> : <Lock size={10} className="text-amber-600" />}
+              {isModuleUnlocked('library') ? 'PRO' : 'PAID'}
+            </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 mb-4">
-            {[
-              { label: 'Total Books', value: d.library?.totalBooks, color: 'text-amber-600', bg: 'bg-amber-50' },
-              { label: 'Available', value: d.library?.availableCopies, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-              { label: 'Issued (Month)', value: d.library?.issuedThisMonth, color: 'text-blue-600', bg: 'bg-blue-50' },
-              { label: 'Overdue', value: d.library?.overdueBooks, color: 'text-red-500', bg: 'bg-red-50' }
-            ].map(item => (
-              <div key={item.label} className={`${item.bg} rounded-xl p-3`}>
-                <p className={`text-[18px] font-bold ${item.color}`}>{item.value ?? 0}</p>
-                <p className="text-[10px] text-gray-400 font-semibold mt-0.5">{item.label}</p>
-              </div>
-            ))}
-          </div>
-          {d.library?.byCategory?.length > 0 && (
+          {!isModuleUnlocked('library') ? (
+            <Link to="/library/dashboard" className="flex flex-col items-center justify-center py-8 text-center rounded-xl bg-amber-50/50 border border-amber-100 hover:bg-amber-50 transition-colors">
+              <Lock size={22} className="text-amber-500 mb-2" />
+              <p className="text-[13px] font-bold text-gray-800">Library Module Locked</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">Click to view upgrade options</p>
+            </Link>
+          ) : (
             <>
-              <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">By Category</p>
-              <HCReact highcharts={Highcharts} options={libCategoryChart} containerProps={{ style: { width: '100%' } }} />
+              <div className="grid grid-cols-2 gap-2 mb-4">
+                {[
+                  { label: 'Total Books', value: d.library?.totalBooks, color: 'text-amber-600', bg: 'bg-amber-50' },
+                  { label: 'Available', value: d.library?.availableCopies, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+                  { label: 'Issued (Month)', value: d.library?.issuedThisMonth, color: 'text-blue-600', bg: 'bg-blue-50' },
+                  { label: 'Overdue', value: d.library?.overdueBooks, color: 'text-red-500', bg: 'bg-red-50' }
+                ].map(item => (
+                  <div key={item.label} className={`${item.bg} rounded-xl p-3`}>
+                    <p className={`text-[18px] font-bold ${item.color}`}>{item.value ?? 0}</p>
+                    <p className="text-[10px] text-gray-400 font-semibold mt-0.5">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+              {d.library?.byCategory?.length > 0 && (
+                <>
+                  <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">By Category</p>
+                  <HCReact highcharts={Highcharts} options={libCategoryChart} containerProps={{ style: { width: '100%' } }} />
+                </>
+              )}
             </>
           )}
         </div>
@@ -277,31 +308,45 @@ const Dashboard = () => {
           <div className="flex items-center gap-2 mb-3">
             <div className="p-2 rounded-xl bg-indigo-50"><Bed size={16} className="text-indigo-600" /></div>
             <h3 className="text-[14px] font-bold text-gray-800">Hostel</h3>
+            <span className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold" title="Premium Feature">
+              {isModuleUnlocked('hostel') ? <Crown size={10} className="text-amber-500 fill-amber-400" /> : <Lock size={10} className="text-amber-600" />}
+              {isModuleUnlocked('hostel') ? 'PRO' : 'PAID'}
+            </span>
           </div>
-          <div className="relative w-28 h-28 mx-auto my-3">
-            <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-              <circle cx="50" cy="50" r="38" fill="none" stroke="#EEF2FF" strokeWidth="14" />
-              <circle cx="50" cy="50" r="38" fill="none" stroke="#6366F1" strokeWidth="14" strokeLinecap="round"
-                strokeDasharray={`${(hostelOccupancyPct / 100) * 239} 239`} />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-[20px] font-bold text-gray-800">{hostelOccupancyPct}%</span>
-              <span className="text-[10px] text-gray-400 font-semibold">Occupied</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            {[
-              { label: 'Total Rooms', value: d.hostel?.totalRooms, color: 'text-indigo-600', bg: 'bg-indigo-50' },
-              { label: 'Occupied', value: d.hostel?.occupied, color: 'text-red-500', bg: 'bg-red-50' },
-              { label: 'Available Beds', value: d.hostel?.available, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-              { label: 'Active Allotments', value: d.hostel?.activeAllocations, color: 'text-blue-600', bg: 'bg-blue-50' }
-            ].map(item => (
-              <div key={item.label} className={`${item.bg} rounded-xl p-3`}>
-                <p className={`text-[18px] font-bold ${item.color}`}>{item.value ?? 0}</p>
-                <p className="text-[10px] text-gray-400 font-semibold mt-0.5">{item.label}</p>
+          {!isModuleUnlocked('hostel') ? (
+            <Link to="/hostel-warden/dashboard" className="flex flex-col items-center justify-center py-8 text-center rounded-xl bg-amber-50/50 border border-amber-100 hover:bg-amber-50 transition-colors">
+              <Lock size={22} className="text-amber-500 mb-2" />
+              <p className="text-[13px] font-bold text-gray-800">Hostel Module Locked</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">Click to view upgrade options</p>
+            </Link>
+          ) : (
+            <>
+              <div className="relative w-28 h-28 mx-auto my-3">
+                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="#EEF2FF" strokeWidth="14" />
+                  <circle cx="50" cy="50" r="38" fill="none" stroke="#6366F1" strokeWidth="14" strokeLinecap="round"
+                    strokeDasharray={`${(hostelOccupancyPct / 100) * 239} 239`} />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-[20px] font-bold text-gray-800">{hostelOccupancyPct}%</span>
+                  <span className="text-[10px] text-gray-400 font-semibold">Occupied</span>
+                </div>
               </div>
-            ))}
-          </div>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                {[
+                  { label: 'Total Rooms', value: d.hostel?.totalRooms, color: 'text-indigo-600', bg: 'bg-indigo-50' },
+                  { label: 'Occupied', value: d.hostel?.occupied, color: 'text-red-500', bg: 'bg-red-50' },
+                  { label: 'Available Beds', value: d.hostel?.available, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+                  { label: 'Active Allotments', value: d.hostel?.activeAllocations, color: 'text-blue-600', bg: 'bg-blue-50' }
+                ].map(item => (
+                  <div key={item.label} className={`${item.bg} rounded-xl p-3`}>
+                    <p className={`text-[18px] font-bold ${item.color}`}>{item.value ?? 0}</p>
+                    <p className="text-[10px] text-gray-400 font-semibold mt-0.5">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Security */}
@@ -309,27 +354,41 @@ const Dashboard = () => {
           <div className="flex items-center gap-2 mb-3">
             <div className="p-2 rounded-xl bg-red-50"><ShieldAlert size={16} className="text-red-500" /></div>
             <h3 className="text-[14px] font-bold text-gray-800">Security Overview</h3>
+            <span className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold" title="Premium Feature">
+              {isModuleUnlocked('security') ? <Crown size={10} className="text-amber-500 fill-amber-400" /> : <Lock size={10} className="text-amber-600" />}
+              {isModuleUnlocked('security') ? 'PRO' : 'PAID'}
+            </span>
           </div>
-          <div className="grid grid-cols-2 gap-2 mb-4">
-            <div className="bg-blue-50 rounded-xl p-4 text-center">
-              <p className="text-[24px] font-bold text-blue-600">{d.security?.todayLogs ?? 0}</p>
-              <p className="text-[10px] text-gray-400 font-semibold mt-1">Today's Gate Logs</p>
-            </div>
-            <div className="bg-red-50 rounded-xl p-4 text-center">
-              <p className="text-[24px] font-bold text-red-500">{d.security?.openIncidents ?? 0}</p>
-              <p className="text-[10px] text-gray-400 font-semibold mt-1">Open Incidents</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="bg-emerald-50 rounded-xl p-4 text-center">
-              <p className="text-[24px] font-bold text-emerald-600">{d.security?.todayVisitors ?? 0}</p>
-              <p className="text-[10px] text-gray-400 font-semibold mt-1">Today's Visitors</p>
-            </div>
-            <div className="bg-amber-50 rounded-xl p-4 text-center">
-              <p className="text-[24px] font-bold text-amber-600">{d.security?.activeGatepasses ?? 0}</p>
-              <p className="text-[10px] text-gray-400 font-semibold mt-1">Active Gatepasses</p>
-            </div>
-          </div>
+          {!isModuleUnlocked('security') ? (
+            <Link to="/security/dashboard" className="flex flex-col items-center justify-center py-8 text-center rounded-xl bg-amber-50/50 border border-amber-100 hover:bg-amber-50 transition-colors">
+              <Lock size={22} className="text-amber-500 mb-2" />
+              <p className="text-[13px] font-bold text-gray-800">Security Module Locked</p>
+              <p className="text-[11px] text-gray-500 mt-0.5">Click to view upgrade options</p>
+            </Link>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2 mb-4">
+                <div className="bg-blue-50 rounded-xl p-4 text-center">
+                  <p className="text-[24px] font-bold text-blue-600">{d.security?.todayLogs ?? 0}</p>
+                  <p className="text-[10px] text-gray-400 font-semibold mt-1">Today's Gate Logs</p>
+                </div>
+                <div className="bg-red-50 rounded-xl p-4 text-center">
+                  <p className="text-[24px] font-bold text-red-500">{d.security?.openIncidents ?? 0}</p>
+                  <p className="text-[10px] text-gray-400 font-semibold mt-1">Open Incidents</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="bg-emerald-50 rounded-xl p-4 text-center">
+                  <p className="text-[24px] font-bold text-emerald-600">{d.security?.todayVisitors ?? 0}</p>
+                  <p className="text-[10px] text-gray-400 font-semibold mt-1">Today's Visitors</p>
+                </div>
+                <div className="bg-amber-50 rounded-xl p-4 text-center">
+                  <p className="text-[24px] font-bold text-amber-600">{d.security?.activeGatepasses ?? 0}</p>
+                  <p className="text-[10px] text-gray-400 font-semibold mt-1">Active Gatepasses</p>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

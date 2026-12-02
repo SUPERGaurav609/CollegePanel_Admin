@@ -2,8 +2,8 @@ export const checkPermission = (requiredPermission) => {
   try {
     const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
     
-    // college_admin, Admin, and College Admin always have all permissions
-    if (adminInfo.role === 'college_admin' || adminInfo.role === 'Admin' || adminInfo.role === 'College Admin') {
+    // college_admin, Admin, College Admin, Principal, and Super Admin always have all permissions
+    if (['college_admin', 'Admin', 'College Admin', 'Principal', 'Super Admin'].includes(adminInfo.role)) {
       return true;
     }
 

@@ -1,10 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Plus, X, Users } from 'lucide-react';
+import { FileText, Plus, X, Users, Upload, Download } from 'lucide-react';
 import axiosInstance from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import ClassSelector from './components/ClassSelector';
 import SubmissionsModal from './components/SubmissionsModal';
+
+const resolveFileUrl = (url) => {
+  if (!url) return '#';
+  const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    if (url.includes('localhost:') && url.includes('/uploads/')) {
+      return `${baseUrl}${url.substring(url.indexOf('/uploads/'))}`;
+    }
+    return url;
+  }
+  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
+};
 
 const Assignments = () => {
   const [selectedClass, setSelectedClass] = useState('');
@@ -12,8 +24,9 @@ const Assignments = () => {
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [viewingAssignment, setViewingAssignment] = useState(null); // Added this
-  const [assignmentForm, setAssignmentForm] = useState({ title: '', description: '', dueDate: '', totalMarks: 100 });
+  const [viewingAssignment, setViewingAssignment] = useState(null);
+  const [fileUploading, setFileUploading] = useState(false);
+  const [assignmentForm, setAssignmentForm] = useState({ title: '', description: '', dueDate: '', totalMarks: 100, fileUrl: '', fileName: '' });
 
   const selectedClassDetails = classesList.find(c => c._id === selectedClass);
 
@@ -35,13 +48,32 @@ const Assignments = () => {
     }
   };
 
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFileUploading(true);
+    try {
+      const uploadData = new FormData();
+      uploadData.append('file', file);
+      const res = await axiosInstance.post('/upload', uploadData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      setAssignmentForm(prev => ({ ...prev, fileUrl: res.data.url, fileName: file.name }));
+      toast.success('File attached!');
+    } catch {
+      toast.error('Failed to upload attachment');
+    } finally {
+      setFileUploading(false);
+    }
+  };
+
   const handleCreateAssignment = async (e) => {
     e.preventDefault();
     try {
       await axiosInstance.post(`/teacher-portal/class/${selectedClass}/assignments`, assignmentForm);
       toast.success('Assignment created successfully');
       setShowModal(false);
-      setAssignmentForm({ title: '', description: '', dueDate: '', totalMarks: 100 });
+      setAssignmentForm({ title: '', description: '', dueDate: '', totalMarks: 100, fileUrl: '', fileName: '' });
       fetchAssignments(selectedClass);
     } catch (error) {
       toast.error('Failed to create assignment');
@@ -95,11 +127,21 @@ const Assignments = () => {
                         <span className="flex items-center gap-1">Submissions: <span className="text-primary">{a.submittedCount} / {a.totalStudents}</span></span>
                       </div>
                     </div>
-                    <span className={`text-xs font-bold px-3 py-1.5 rounded-md whitespace-nowrap ${isOverdue ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'}`}>
-                      Due: {new Date(a.dueDate).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <p className="text-sm text-gray-600 mb-4">{a.description}</p>
+                      <span className={`text-xs font-bold px-3 py-1.5 rounded-md whitespace-nowrap ${isOverdue ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'}`}>
+                        Due: {new Date(a.dueDate).toLocaleDateString()}
+                      </span>
+                    </div>
+                    {a.fileUrl && (
+                      <a
+                        href={resolveFileUrl(a.fileUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline mb-2"
+                      >
+                        <Download size={13} /> {a.fileName || 'View Reference File'}
+                      </a>
+                    )}
+                    <p className="text-sm text-gray-600 mb-4">{a.description}</p>
                   
                   <div className="flex justify-end border-t border-gray-50 pt-3">
                     <button 
@@ -149,9 +191,21 @@ const Assignments = () => {
                   <input type="number" required value={assignmentForm.totalMarks} onChange={e => setAssignmentForm({...assignmentForm, totalMarks: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-1 focus:ring-primary" />
                 </div>
               </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1 text-gray-700">Reference PDF (Optional, Max 5MB)</label>
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer">
+                    <Upload size={14} /> {fileUploading ? 'Uploading...' : 'Attach PDF'}
+                    <input type="file" accept=".pdf" onChange={handleFileUpload} disabled={fileUploading} className="hidden" />
+                  </label>
+                  {assignmentForm.fileUrl && (
+                    <span className="text-xs text-emerald-600 font-semibold truncate">{assignmentForm.fileName || 'Attached'}</span>
+                  )}
+                </div>
+              </div>
               <div className="pt-2 flex justify-end gap-3">
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border rounded-lg text-sm font-semibold text-gray-600">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-semibold">Create Assignment</button>
+                <button type="submit" disabled={fileUploading} className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-semibold disabled:opacity-50">Create Assignment</button>
               </div>
             </form>
           </div>

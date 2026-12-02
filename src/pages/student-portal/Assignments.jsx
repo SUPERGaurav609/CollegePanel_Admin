@@ -4,9 +4,22 @@ import axiosInstance from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
+const resolveFileUrl = (url) => {
+  if (!url) return '#';
+  const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    if (url.includes('localhost:') && url.includes('/uploads/')) {
+      return `${baseUrl}${url.substring(url.indexOf('/uploads/'))}`;
+    }
+    return url;
+  }
+  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
 const Assignments = () => {
   const [assigns, setAssigns] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState({});
+  const [submittingId, setSubmittingId] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -48,7 +61,7 @@ const Assignments = () => {
         toast.error('Please select a file to upload');
         return;
       }
-      
+      setSubmittingId(id);
       const file = selectedFiles[id];
       const uploadData = new FormData();
       uploadData.append('file', file);
@@ -69,7 +82,7 @@ const Assignments = () => {
       fetchAssignments();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to submit assignment');
-    } finally { setLoading(false); }
+    } finally { setSubmittingId(null); }
   };
 
   
@@ -136,7 +149,7 @@ const Assignments = () => {
                         </div>
                       </div>
                       <a
-                        href={item.fileUrl}
+                        href={resolveFileUrl(item.fileUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary-hover text-white rounded-lg text-[11px] font-bold transition-colors shadow-sm flex-shrink-0"
@@ -174,16 +187,16 @@ const Assignments = () => {
                           <p className="text-[12px] font-semibold text-gray-700">
                             {selectedFiles[item._id] ? selectedFiles[item._id].name : 'Attach your assignment solution (PDF/Doc)'}
                           </p>
-                          <p className="text-[10px] mt-0.5 text-gray-400">PDF, DOC, ZIP (Max 10MB)</p>
+                          <p className="text-[10px] mt-0.5 text-gray-400">PDF, DOC, ZIP (Max 5MB)</p>
                         </div>
                       </div>
 
                       <button 
                         onClick={() => handleUpload(item._id)} 
-                        disabled={!selectedFiles[item._id]}
+                        disabled={!selectedFiles[item._id] || submittingId === item._id}
                         className="w-full bg-primary hover:bg-primary-hover text-white py-2.5 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                       >
-                        Submit Assignment
+                        {submittingId === item._id ? 'Submitting...' : 'Submit Assignment'}
                       </button>
                     </div>
                   ) : (
@@ -194,6 +207,12 @@ const Assignments = () => {
                           {item.marksAwarded !== null ? item.marksAwarded : 'Pending Evaluation'}
                         </span>
                       </div>
+                      {item.studentRemarks && (
+                        <div className="pt-1 border-b border-gray-100 pb-2">
+                          <span className="text-gray-500 font-medium block">Feedback / Remarks</span>
+                          <p className="text-gray-800 font-semibold mt-0.5">{item.studentRemarks}</p>
+                        </div>
+                      )}
                       <div className="flex justify-between items-center pt-1">
                         <span className="text-gray-500 font-medium">Submitted on</span>
                         <span className="font-bold text-gray-700">{new Date(item.submissionDate).toLocaleString()}</span>
@@ -202,7 +221,7 @@ const Assignments = () => {
                         <div className="flex justify-between items-center pt-1 border-t border-gray-100">
                           <span className="text-gray-500 font-medium">My Submission File</span>
                           <a
-                            href={item.submittedFileUrl}
+                            href={resolveFileUrl(item.submittedFileUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-primary font-bold hover:underline inline-flex items-center gap-1 text-[11px]"

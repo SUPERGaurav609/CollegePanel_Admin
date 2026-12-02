@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../../utils/axiosInstance';
 import Highcharts from 'highcharts';
 import HighchartsReact from 'highcharts-react-official';
@@ -9,9 +10,6 @@ import AccessDenied from '../../components/AccessDenied';
 const HCReact = HighchartsReact.default || HighchartsReact;
 
 const LibraryDashboard = () => {
-  if (!checkPermission('View Books')) {
-    return <AccessDenied />;
-  }
   const [stats, setStats] = useState({
     totalBooks: 0,
     issuedBooks: 0,
@@ -28,10 +26,15 @@ const LibraryDashboard = () => {
   const [lowStockBooks, setLowStockBooks] = useState([]);
   const [paginationData, setPaginationData] = useState({ page: 1, totalPages: 1 });
   const [reportData, setReportData] = useState(null);
+  const canView = checkPermission('View Books');
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    if (canView) fetchDashboardData();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchDashboardData = async () => {
     try {
@@ -127,7 +130,9 @@ const LibraryDashboard = () => {
                     <span className="text-[13px] font-bold text-gray-800">{book.title}</span>
                     <span className="text-[11px] text-gray-500 ml-2">{book.author}</span>
                   </div>
-                  <span className="text-[11px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-100">{book.stock}</span>
+                  <span className="text-[11px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-100">
+                    {book.availableCopies ?? book.stock ?? 0} left
+                  </span>
                 </div>
               ))
             ) : (

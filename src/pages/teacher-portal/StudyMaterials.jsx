@@ -10,7 +10,7 @@ const StudyMaterials = () => {
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [materialForm, setMaterialForm] = useState({ title: '', type: 'PDF Document', fileUrl: '', size: '' });
+  const [materialForm, setMaterialForm] = useState({ title: '', type: 'PDF', fileUrl: '', size: '' });
   
   const [uploadMode, setUploadMode] = useState('link');
   const [selectedFile, setSelectedFile] = useState(null);
@@ -75,7 +75,7 @@ const StudyMaterials = () => {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         
-        finalFileUrl = axiosInstance.defaults.baseURL.replace('/api', '') + uploadRes.data.url;
+        finalFileUrl = uploadRes.data.url;
       }
       
       const payload = { ...materialForm, fileUrl: finalFileUrl };
@@ -83,7 +83,7 @@ const StudyMaterials = () => {
       
       toast.success('Material uploaded successfully');
       setShowModal(false);
-      setMaterialForm({ title: '', type: 'PDF Document', fileUrl: '', size: '' });
+      setMaterialForm({ title: '', type: 'PDF', fileUrl: '', size: '' });
       setSelectedFile(null);
       setUploadMode('link');
       fetchMaterials(selectedClass);

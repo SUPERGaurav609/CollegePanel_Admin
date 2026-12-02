@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { GraduationCap, CheckCircle, MapPin, User, Users, BookOpen, ChevronRight, Check, UploadCloud, FileText, Eye, Copy } from 'lucide-react';
 import axios from 'axios';
+import { getAssetUrl } from '../../utils/axiosInstance';
 
 const PublicAdmissionForm = () => {
   const { collegeId } = useParams();
@@ -12,7 +13,10 @@ const PublicAdmissionForm = () => {
   const [currentStep, setCurrentStep] = useState(1);
 
   const [formOptions, setFormOptions] = useState({
+    collegeName: '',
+    collegeLogo: '',
     branches: [],
+    branchCourseMap: [],
     sessions: [],
     years: [],
     courses: []
@@ -29,7 +33,10 @@ const PublicAdmissionForm = () => {
             courses: Array.from(new Set((data.courses || []).map(c => c?.trim()).filter(Boolean)))
           });
         })
-        .catch(err => console.error('Error fetching options', err));
+        .catch(err => {
+          console.error('Error fetching options', err);
+          toast.error(err.response?.data?.message || 'Unable to load admission form options');
+        });
     }
   }, [collegeId]);
 
@@ -205,11 +212,12 @@ Password: ${formData.dob}
     <div className="min-h-screen bg-gray-50 flex flex-col items-center py-10 px-4 font-['Inter']">
       
       <div className="text-center mb-8 flex flex-col items-center">
-        {/* DigiCampusPro Logo Badge */}
+        {/* College / DigiCampusPro Logo Badge */}
         <div className="bg-white rounded-2xl py-3 px-6 shadow-md border border-gray-100 inline-flex items-center justify-center mb-4 transition-transform hover:scale-105">
           <img 
-            src="/DigiCampus Logo.png" 
-            alt="DigiCampusPro Logo" 
+            src={formOptions.collegeLogo ? getAssetUrl(formOptions.collegeLogo) : '/DigiCampus Logo.png'} 
+            alt={formOptions.collegeName || 'DigiCampusPro Logo'} 
+            onError={(e) => { e.currentTarget.src = '/DigiCampus Logo.png'; }}
             className="h-11 md:h-12 w-auto object-contain" 
           />
         </div>
@@ -361,7 +369,7 @@ Password: ${formData.dob}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">Course Enrolled In <span className="text-red-500">*</span></label>
-                  <select name="course" required value={formData.course} onChange={handleChange} className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all">
+                  <select name="course" required value={formData.course} onChange={(e) => setFormData(prev => ({ ...prev, course: e.target.value, branch: '' }))} className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all">
                     <option value="">Select Course</option>
                     {formOptions.courses.map((c, i) => <option key={i} value={c}>{c}</option>)}
                   </select>
@@ -370,7 +378,13 @@ Password: ${formData.dob}
                   <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">Branch / Specialization <span className="text-red-500">*</span></label>
                   <select name="branch" required value={formData.branch} onChange={handleChange} className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all">
                     <option value="">Select Branch</option>
-                    {formOptions.branches.map((b, i) => <option key={i} value={b}>{b}</option>)}
+                    {(() => {
+                      const mapped = (formOptions.branchCourseMap || []).filter(
+                        item => !formData.course || !item.course || item.course.toLowerCase() === formData.course.toLowerCase()
+                      ).map(item => item.name);
+                      const list = mapped.length > 0 ? Array.from(new Set(mapped)) : formOptions.branches;
+                      return list.map((b, i) => <option key={i} value={b}>{b}</option>);
+                    })()}
                   </select>
                 </div>
                 <div>
@@ -434,8 +448,8 @@ Password: ${formData.dob}
                 {/* Marksheet */}
                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 md:col-span-2">
                   <label className="block text-[12px] font-semibold text-gray-700 mb-1.5 flex items-center gap-2"><BookOpen size={14}/> Previous Marksheet (10th/12th)</label>
-                  <input type="file" accept="image/*,.pdf" onChange={(e) => handleFileUpload(e, 'Marksheet')} className="w-full text-[12px] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-[12px] file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300 transition-all cursor-pointer" />
-                  {formData.documents?.find(d => d.name === 'Marksheet') && <p className="text-[11px] text-emerald-600 font-medium mt-2 flex items-center gap-1"><Check size={12}/> Uploaded Successfully</p>}
+                  <input type="file" accept="image/*,.pdf" onChange={(e) => handleFileUpload(e, '10th Marksheet')} className="w-full text-[12px] file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-[12px] file:font-semibold file:bg-gray-200 file:text-gray-700 hover:file:bg-gray-300 transition-all cursor-pointer" />
+                  {formData.documents?.find(d => d.name === '10th Marksheet') && <p className="text-[11px] text-emerald-600 font-medium mt-2 flex items-center gap-1"><Check size={12}/> Uploaded Successfully</p>}
                 </div>
               </div>
             </div>
@@ -506,6 +520,7 @@ Password: ${formData.dob}
                   if (currentStep === 1) {
                     if (!formData.name) { toast.error('Name is required'); return; }
                     if (!formData.mobile) { toast.error('Mobile number is required'); return; }
+                    if (!formData.dob) { toast.error('Date of Birth is required'); return; }
                     if (!formData.category) { toast.error('Category is required'); return; }
                     if (!formData.aadhaar) { toast.error('Adhar number is required'); return; }
                   }
@@ -513,6 +528,12 @@ Password: ${formData.dob}
                     if (!formData.parentName) { toast.error('Father\'s name is required'); return; }
                     if (!formData.fatherMobile) { toast.error('Father\'s mobile number is required'); return; }
                     if (!formData.motherName) { toast.error('Mother\'s name is required'); return; }
+                  }
+                  if (currentStep === 4) {
+                    if (!formData.course) { toast.error('Please select a Course'); return; }
+                    if (!formData.branch) { toast.error('Please select a Branch'); return; }
+                    if (!formData.year) { toast.error('Please select Year'); return; }
+                    if (!formData.session) { toast.error('Please select Session'); return; }
                   }
                   if (currentStep === 5) {
                     if (!formData.documents?.find(d => d.name === 'Student Photo')) {

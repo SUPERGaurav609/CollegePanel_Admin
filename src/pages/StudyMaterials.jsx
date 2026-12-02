@@ -33,8 +33,8 @@ const StudyMaterials = () => {
         axiosInstance.get('/academics/courses'),
         axiosInstance.get('/academics/subjects')
       ]);
-      setCourses(courseRes.data);
-      setSubjects(subjectRes.data);
+      setCourses(courseRes.data?.data || courseRes.data || []);
+      setSubjects(subjectRes.data?.data || subjectRes.data || []);
     } catch (error) {
       console.error('Failed to fetch academics data');
     }
@@ -92,8 +92,7 @@ const StudyMaterials = () => {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         
-        // Use full URL to backend, assuming backend handles /uploads
-        finalFileUrl = axiosInstance.defaults.baseURL.replace('/api', '') + uploadRes.data.url;
+        finalFileUrl = uploadRes.data.url;
       }
 
       // Submit data

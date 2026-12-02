@@ -216,7 +216,7 @@ const LeaveOuting = () => {
   // ── Permissions ───────────────────────────────────────────────────
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const userRole = adminInfo.role || 'college_admin';
-  const canEdit = checkPermission('Manage Allocations') || userRole === 'Hostel Warden' || userRole === 'Principal' || userRole === 'college_admin' || userRole === 'Admin';
+  const canEdit = checkPermission('Approve Leave Outing') || checkPermission('Reject Leave Outing') || checkPermission('Manage Allocations') || userRole === 'Hostel' || userRole === 'Hostel Warden' || userRole === 'Principal' || userRole === 'college_admin' || userRole === 'Admin';
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter']">
@@ -363,7 +363,9 @@ const LeaveOuting = () => {
                   </td>
 
                   <td className="py-3.5 px-4">
-                    <p className="font-medium text-gray-800 text-[12px]">{fmtDate(item.fromDate)} → {fmtDate(item.toDate)}</p>
+                    <p className="font-medium text-gray-800 text-[12px]">
+                      {item.type === 'Outing' ? `${fmtDateTime(item.fromDate)} → ${fmtDateTime(item.toDate)}` : `${fmtDate(item.fromDate)} → ${fmtDate(item.toDate)}`}
+                    </p>
                     <p className="text-[10px] text-gray-400 mt-0.5">Applied: {fmtDate(item.createdAt)}</p>
                   </td>
 
@@ -507,18 +509,22 @@ const LeaveOuting = () => {
               {/* Dates */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">From Date *</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">
+                    {newLeave.type === 'Outing' ? 'Departure Date & Time *' : 'From Date *'}
+                  </label>
                   <input
-                    type="date" required
+                    type={newLeave.type === 'Outing' ? 'datetime-local' : 'date'} required
                     value={newLeave.fromDate}
                     onChange={(e) => setNewLeave({ ...newLeave, fromDate: e.target.value })}
                     className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">To Date *</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">
+                    {newLeave.type === 'Outing' ? 'Return Date & Time *' : 'To Date *'}
+                  </label>
                   <input
-                    type="date" required
+                    type={newLeave.type === 'Outing' ? 'datetime-local' : 'date'} required
                     min={newLeave.fromDate}
                     value={newLeave.toDate}
                     onChange={(e) => setNewLeave({ ...newLeave, toDate: e.target.value })}

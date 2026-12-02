@@ -9,9 +9,6 @@ import AccessDenied from '../../components/AccessDenied';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
 const LostDamaged = () => {
-  if (!checkPermission('View Books') && !checkPermission('Edit Book')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('All');
   const [cases, setCases] = useState([]);
@@ -21,6 +18,8 @@ const LostDamaged = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [bookSearch, setBookSearch] = useState('');
   const [memberSearch, setMemberSearch] = useState('');
+  const [bookResults, setBookResults] = useState([]);
+  const [memberResults, setMemberResults] = useState([]);
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedMember, setSelectedMember] = useState(null);
   const [formData, setFormData] = useState({
@@ -30,10 +29,15 @@ const LostDamaged = () => {
     status: 'Pending Cost Recovery'
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const canView = checkPermission('View Books') || checkPermission('Edit Book');
 
   useEffect(() => {
-    fetchCases();
-  }, []);
+    if (canView) fetchCases();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchCases = async () => {
     try {
@@ -54,11 +58,13 @@ const LostDamaged = () => {
       const res = await axiosInstance.get(`/library/books?search=${bookSearch}`);
       const books = res.data.books || [];
       if (books.length > 0) {
+        setBookResults(books.length > 1 ? books : []);
         setSelectedBook(books[0]);
         setFormData(prev => ({ ...prev, cost: books[0].price || 0 }));
-        toast.success('Book found');
+        toast.success(books.length > 1 ? `${books.length} books matched` : 'Book found');
       } else {
         toast.error('Book not found!');
+        setBookResults([]);
         setSelectedBook(null);
       }
     } catch(err) {
@@ -73,10 +79,12 @@ const LostDamaged = () => {
       const res = await axiosInstance.get(`/library/members?search=${memberSearch}`);
       const members = res.data.members || [];
       if (members.length > 0) {
+        setMemberResults(members.length > 1 ? members : []);
         setSelectedMember(members[0]);
-        toast.success('Member found');
+        toast.success(members.length > 1 ? `${members.length} members matched` : 'Member found');
       } else {
         toast.error('Member not found!');
+        setMemberResults([]);
         setSelectedMember(null);
       }
     } catch(err) {
@@ -275,7 +283,10 @@ const LostDamaged = () => {
                         <button onClick={() => handleDelete(item._id)} className="p-1 text-red-500 hover:bg-red-50 rounded"><Trash2 size={14}/></button>
                       </>
                     ) : (
-                      <span className="text-[12px] text-gray-400 font-medium italic">Case Closed</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] text-gray-400 font-medium italic">Case Closed</span>
+                        <button onClick={() => handleDelete(item._id)} className="p-1 text-red-400 hover:text-red-600 hover:bg-red-50 rounded" title="Delete Case"><Trash2 size={13}/></button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -304,6 +315,15 @@ const LostDamaged = () => {
                   <input type="text" placeholder="Search Book by Accession No..." value={bookSearch} onChange={e=>setBookSearch(e.target.value)} className="flex-1 p-2 border border-gray-200 rounded-lg text-sm" />
                   <button type="submit" className="bg-primary text-white px-3 py-2 rounded-lg text-sm font-bold">Search</button>
                 </form>
+                {bookResults.length > 1 && (
+                  <div className="bg-white rounded-lg border border-gray-200 divide-y max-h-28 overflow-y-auto">
+                    {bookResults.map(b => (
+                      <button key={b._id} type="button" onClick={() => { setSelectedBook(b); setFormData(prev => ({ ...prev, cost: b.price || 0 })); }} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex justify-between">
+                        <span className="truncate">{b.title}</span><span className="text-gray-400">{b.accessionNo}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {selectedBook && <div className="text-sm font-bold text-green-700">✓ Selected: {selectedBook.title} ({selectedBook.accessionNo})</div>}
               </div>
 
@@ -312,6 +332,15 @@ const LostDamaged = () => {
                   <input type="text" placeholder="Search Member by Enrollment No..." value={memberSearch} onChange={e=>setMemberSearch(e.target.value)} className="flex-1 p-2 border border-gray-200 rounded-lg text-sm" />
                   <button type="submit" className="bg-primary text-white px-3 py-2 rounded-lg text-sm font-bold">Search</button>
                 </form>
+                {memberResults.length > 1 && (
+                  <div className="bg-white rounded-lg border border-gray-200 divide-y max-h-28 overflow-y-auto">
+                    {memberResults.map(m => (
+                      <button key={m._id} type="button" onClick={() => setSelectedMember(m)} className="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-50 flex justify-between">
+                        <span>{m.name}</span><span className="text-gray-400">{m.code}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {selectedMember && <div className="text-sm font-bold text-green-700">✓ Selected: {selectedMember.name}</div>}
               </div>
 

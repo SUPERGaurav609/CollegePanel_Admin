@@ -16,9 +16,7 @@ const reportTypes = [
 ];
 
 const AdmissionReports = () => {
-  if (!checkPermission('View Admissions')) {
-    return <AccessDenied />;
-  }
+  const canViewAdmissions = checkPermission('View Admissions');
   const [selectedReport, setSelectedReport] = useState('Applications Overview');
   const [fromDate, setFromDate] = useState(() => {
     const d = new Date();
@@ -35,6 +33,7 @@ const AdmissionReports = () => {
 
   // Fetch summary stats on load
   useEffect(() => {
+    if (!canViewAdmissions) return;
     const fetchSummary = async () => {
       try {
         const token = localStorage.getItem('admin_token');
@@ -100,7 +99,7 @@ const AdmissionReports = () => {
     doc.text(`Date Range: ${fromDate} to ${toDate}`, 14, 22);
     
     const tableColumn = reportData.columns;
-    const tableRows = reportData.data.map(row => tableColumn.map(col => row[col] || '-'));
+    const tableRows = reportData.data.map(row => tableColumn.map(col => (row[col] === 0 ? 0 : (row[col] ?? '-'))));
     
     autoTable(doc, {
       head: [tableColumn],
@@ -127,9 +126,14 @@ const AdmissionReports = () => {
   };
 
   useEffect(() => {
+    if (!canViewAdmissions) return;
     generateReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (!canViewAdmissions) {
+    return <AccessDenied />;
+  }
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter']">
@@ -152,7 +156,7 @@ const AdmissionReports = () => {
       <div className="px-6 py-4 border-b border-gray-100 flex flex-col md:flex-row md:items-end gap-4">
         <div className="relative w-full md:w-auto md:flex-1">
           <label className="block text-[11px] font-semibold text-gray-500 uppercase tracking-wider mb-1.5">Report Type</label>
-          <select value={selectedReport} onChange={e => setSelectedReport(e.target.value)}
+          <select value={selectedReport} onChange={e => { setSelectedReport(e.target.value); setStatusFilter('All'); }}
             className="appearance-none w-full bg-white border border-gray-200 text-gray-700 py-2.5 pl-4 pr-9 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer md:min-w-[220px]">
             {reportTypes.map(r => <option key={r}>{r}</option>)}
           </select>
@@ -192,9 +196,9 @@ const AdmissionReports = () => {
 
       <div className="flex-1 overflow-y-auto p-6 space-y-6">
         {/* Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {summaryLoading ? (
-             <SkeletonLoader type="cards" rows={1} cols={4} />
+             <SkeletonLoader type="cards" rows={1} cols={3} />
           ) : (
             summaryData?.map(s => (
               <div key={s.label} className="bg-gray-50 rounded-xl p-4 border border-gray-100">
@@ -238,7 +242,7 @@ const AdmissionReports = () => {
                   {reportData.data.map((row, idx) => (
                     <tr key={idx} className="border-t border-gray-50 hover:bg-gray-50/50 transition-colors">
                       {reportData.columns.map(col => (
-                        <td key={col} className="py-3 px-5 text-[13px] text-gray-700 whitespace-nowrap">{row[col]}</td>
+                        <td key={col} className="py-3 px-5 text-[13px] text-gray-700 whitespace-nowrap">{row[col] === 0 ? 0 : (row[col] ?? '-')}</td>
                       ))}
                     </tr>
                   ))}

@@ -52,7 +52,7 @@ const Hostel = () => {
       const combined = [
         ...(res.data.leaves || []).map(l => ({ ...l, recordType: 'Leave' })),
         ...(res.data.gatepasses || []).map(g => ({ ...g, recordType: 'Gatepass' }))
-      ].sort((a, b) => new Date(b.createdAt || b.fromDate || b.passDate) - new Date(a.createdAt || a.fromDate || a.passDate));
+      ].sort((a, b) => new Date(b.createdAt || b.fromDate || b.validFrom) - new Date(a.createdAt || a.fromDate || a.validFrom));
 
       setOutings(combined);
     } catch (error) {
@@ -128,15 +128,15 @@ const Hostel = () => {
   // Stats
   const totalCount = outings.length;
   const pendingCount = outings.filter(o => o.status === 'Pending').length;
-  const approvedCount = outings.filter(o => o.status === 'Approved' || o.status === 'Returned').length;
-  const rejectedCount = outings.filter(o => o.status === 'Rejected').length;
+  const approvedCount = outings.filter(o => ['Approved', 'Used', 'Completed', 'Returned'].includes(o.status)).length;
+  const rejectedCount = outings.filter(o => ['Rejected', 'Expired'].includes(o.status)).length;
 
   // Filtered List
   const filteredOutings = outings.filter(item => {
     if (filterTab === 'All') return true;
     if (filterTab === 'Pending') return item.status === 'Pending';
-    if (filterTab === 'Approved') return item.status === 'Approved' || item.status === 'Returned';
-    if (filterTab === 'Rejected') return item.status === 'Rejected';
+    if (filterTab === 'Approved') return ['Approved', 'Used', 'Completed', 'Returned'].includes(item.status);
+    if (filterTab === 'Rejected') return ['Rejected', 'Expired'].includes(item.status);
     if (filterTab === 'Leave') return item.type === 'Leave';
     if (filterTab === 'Outing') return item.type === 'Outing';
     return true;
@@ -302,11 +302,11 @@ const Hostel = () => {
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-[12px] text-gray-600 pt-1">
                       <div className="flex items-center gap-2">
                         <Calendar size={14} className="text-gray-400 shrink-0" />
-                        <span><strong>Departure:</strong> {fmtDateTime(item.fromDate || item.passDate)}</span>
+                        <span><strong>Departure:</strong> {fmtDateTime(item.fromDate || item.validFrom || item.passDate)}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Calendar size={14} className="text-gray-400 shrink-0" />
-                        <span><strong>Return:</strong> {fmtDateTime(item.toDate)}</span>
+                        <span><strong>Return:</strong> {fmtDateTime(item.toDate || item.validUntil)}</span>
                       </div>
                       {item.destination && (
                         <div className="flex items-center gap-2">

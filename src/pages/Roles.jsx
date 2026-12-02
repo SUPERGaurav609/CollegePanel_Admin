@@ -97,6 +97,12 @@ const permissionCategories = [
     permissions: ['View Hostels', 'Manage Rooms', 'Manage Allocations', 'View Hostel Reports', 'Approve Leave Outing', 'Reject Leave Outing', 'Log Check In', 'Log Check Out', 'Manage Hostel Inventory', 'Add Hostel Notice']
   },
   {
+    name: 'Mess Management',
+    icon: Home,
+    color: 'orange',
+    permissions: ['View Mess', 'Manage Mess Menu', 'Manage Mess Stock', 'Manage Mess Purchases', 'View Mess Reports']
+  },
+  {
     name: 'Security & Gate',
     icon: ShieldAlert,
     color: 'red',
@@ -129,9 +135,7 @@ const permissionCategories = [
 ];
 
 const Roles = () => {
-  if (!checkPermission('Manage Roles') && !checkPermission('Manage Permissions')) {
-    return <AccessDenied />;
-  }
+  const canManageRoles = checkPermission('Manage Roles') || checkPermission('Manage Permissions');
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [selectedRole, setSelectedRole] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -147,6 +151,7 @@ const Roles = () => {
   
   // Tab State
   const [activeTab, setActiveTab] = useState('roles'); // 'roles' or 'users'
+  const [allRolesList, setAllRolesList] = useState([]);
   
   // Users (Employees) State
   const [users, setUsers] = useState([]);
@@ -155,20 +160,27 @@ const Roles = () => {
   const userSearchTimeout = useRef(null);
 
   useEffect(() => {
+    if (!canManageRoles) return;
     fetchRoles();
   }, [pagination.page]);
 
   useEffect(() => {
+    if (!canManageRoles) return;
     if (activeTab === 'users') {
       fetchUsers();
+      axiosInstance.get('/roles/list/all')
+        .then(res => setAllRolesList(res.data?.data || []))
+        .catch(() => {});
     }
   }, [activeTab]);
 
   useEffect(() => {
+    if (!canManageRoles) return;
     if (userSearchTimeout.current) clearTimeout(userSearchTimeout.current);
     userSearchTimeout.current = setTimeout(() => {
       if (activeTab === 'users') fetchUsers();
     }, 400);
+    return () => { if (userSearchTimeout.current) clearTimeout(userSearchTimeout.current); };
   }, [userSearchQuery]);
 
   const fetchUsers = async () => {
@@ -195,11 +207,13 @@ const Roles = () => {
   };
 
   useEffect(() => {
+    if (!canManageRoles) return;
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     searchTimeout.current = setTimeout(() => {
       setPagination(prev => ({ ...prev, page: 1 }));
       fetchRoles();
     }, 400);
+    return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
   }, [searchQuery]);
 
   const fetchRoles = async () => {
@@ -356,6 +370,10 @@ const handleSavePermissions = async () => {
     }
     return [1, '...', pagination.page - 1, pagination.page, pagination.page + 1, '...', totalPages];
   };
+
+  if (!canManageRoles) {
+    return <AccessDenied />;
+  }
 
   if (view === 'permissions') {
     return (
@@ -548,8 +566,8 @@ const handleSavePermissions = async () => {
                           className="w-full bg-[#F9FAFB] border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                         >
                           <option value="">Select Role...</option>
-                          {roles.map(r => (
-                            <option key={r._id} value={r.name}>{r.name}</option>
+                          {(allRolesList.length > 0 ? allRolesList : roles.map(r => r.name)).map(roleName => (
+                            <option key={roleName} value={roleName}>{roleName}</option>
                           ))}
                         </select>
                       </td>
@@ -745,6 +763,8 @@ const handleSavePermissions = async () => {
                   <option value="Academic">Academic</option>
                   <option value="Finance">Finance</option>
                   <option value="Library">Library</option>
+                  <option value="Hostel">Hostel</option>
+                  <option value="Mess">Mess</option>
                   <option value="IT">IT</option>
                   <option value="HR">HR</option>
                 </select>

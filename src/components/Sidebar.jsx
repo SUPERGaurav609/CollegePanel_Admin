@@ -9,7 +9,7 @@ import {
   ClipboardList, AlertCircle, LogOut,
   DollarSign, BookOpen, ShoppingCart,
   Bed, ShieldAlert, CheckSquare, Bell,
-  ChevronDown, ChevronRight, Sparkles, Lock,
+  ChevronDown, ChevronRight, Sparkles, Lock, Crown,
   UtensilsCrossed, CalendarDays, DoorOpen, TrendingUp,
   Landmark, Library, Megaphone
 } from 'lucide-react';
@@ -25,6 +25,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     return () => window.removeEventListener('college_modules_updated', handleModuleUpdate);
   }, []);
   const [pendingAdmissionsCount, setPendingAdmissionsCount] = useState(0);
+  const [pendingTeachersCount, setPendingTeachersCount] = useState(0);
   const [pendingHostelLeavesCount, setPendingHostelLeavesCount] = useState(0);
   const [unreadNotices, setUnreadNotices] = useState(0);
   const [unreadAssignments, setUnreadAssignments] = useState(0);
@@ -32,7 +33,12 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
   const [openMenus, setOpenMenus] = useState({});
 
   useEffect(() => {
+    const info = JSON.parse(localStorage.getItem('admin_info') || '{}');
+    const roleLower = (info.role || 'college_admin').toLowerCase();
+    const isPortalUser = roleLower === 'student' || roleLower === 'teacher' || roleLower === 'teacher role';
+
     const fetchPendingAdmissions = async () => {
+      if (isPortalUser || roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess' || roleLower === 'hostel' || roleLower.includes('warden')) return;
       try {
         const token = localStorage.getItem('admin_token');
         if (!token) return;
@@ -45,7 +51,23 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
       }
     };
 
+    const fetchPendingTeachers = async () => {
+      if (isPortalUser || roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess' || roleLower === 'hostel' || roleLower.includes('warden')) return;
+      try {
+        const token = localStorage.getItem('admin_token');
+        if (!token) return;
+        const res = await axios.get(`${import.meta.env.VITE_API_URL}/teachers/applications`, {
+          params: { status: 'Pending' },
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setPendingTeachersCount(res.data?.stats?.pending || 0);
+      } catch (error) {
+        // Silently ignore if role does not have teacher access
+      }
+    };
+
     const fetchPendingHostelLeaves = async () => {
+      if (isPortalUser || roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess') return;
       try {
         const token = localStorage.getItem('admin_token');
         if (!token) return;
@@ -68,7 +90,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         const publishedCount = res.data.data?.published || 0;
         const lastSeen = parseInt(localStorage.getItem('last_seen_notices_count') || '0', 10);
         
-        if (location.pathname === '/student/notices') {
+        if (location.pathname === '/student/notices' || location.pathname === '/student-portal/notices') {
           localStorage.setItem('last_seen_notices_count', publishedCount.toString());
           setUnreadNotices(0);
         } else if (publishedCount > lastSeen) {
@@ -102,7 +124,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
           const totalAssignments = statsRes.value.data?.totalAssignments || 0;
           const lastSeen = parseInt(localStorage.getItem('last_seen_assignments_count') || '0', 10);
           
-          if (location.pathname === '/student/assignments') {
+          if (location.pathname === '/student/assignments' || location.pathname === '/student-portal/assignments') {
             localStorage.setItem('last_seen_assignments_count', totalAssignments.toString());
             setUnreadAssignments(0);
           } else if (totalAssignments > lastSeen) {
@@ -132,25 +154,30 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     };
     
     fetchPendingAdmissions();
+    fetchPendingTeachers();
     fetchPendingHostelLeaves();
     fetchNoticesCount();
     fetchStudentStats();
 
     const handleLeaveUpdate = () => fetchPendingHostelLeaves();
     const handleAdmissionUpdate = () => fetchPendingAdmissions();
+    const handleTeacherUpdate = () => fetchPendingTeachers();
     const handleStudentUpdate = () => fetchStudentStats();
     const handleNoticeUpdate = () => fetchNoticesCount();
 
     window.addEventListener('hostel_leave_updated', handleLeaveUpdate);
     window.addEventListener('admissions_updated', handleAdmissionUpdate);
+    window.addEventListener('teachers_updated', handleTeacherUpdate);
     window.addEventListener('assignments_updated', handleStudentUpdate);
     window.addEventListener('materials_updated', handleStudentUpdate);
     window.addEventListener('notices_updated', handleNoticeUpdate);
     window.addEventListener('student_content_updated', handleStudentUpdate);
     window.addEventListener('live-notification', handleStudentUpdate);
+    window.addEventListener('live-notification', handleTeacherUpdate);
     
     const intervalId = setInterval(() => {
       fetchPendingAdmissions();
+      fetchPendingTeachers();
       fetchPendingHostelLeaves();
       fetchNoticesCount();
       fetchStudentStats();
@@ -160,13 +187,15 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
       clearInterval(intervalId);
       window.removeEventListener('hostel_leave_updated', handleLeaveUpdate);
       window.removeEventListener('admissions_updated', handleAdmissionUpdate);
+      window.removeEventListener('teachers_updated', handleTeacherUpdate);
       window.removeEventListener('assignments_updated', handleStudentUpdate);
       window.removeEventListener('materials_updated', handleStudentUpdate);
       window.removeEventListener('notices_updated', handleNoticeUpdate);
       window.removeEventListener('student_content_updated', handleStudentUpdate);
       window.removeEventListener('live-notification', handleStudentUpdate);
+      window.removeEventListener('live-notification', handleTeacherUpdate);
     };
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const userRole = adminInfo.role || 'college_admin';
@@ -176,6 +205,8 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     '/dashboard': ['View Dashboard', 'View Analytics'],
     '/students': ['View Students', 'Add Student', 'Edit Student'],
     '/teachers': ['View Teachers', 'Add Teacher', 'Edit Teacher'],
+    '/teachers?tab=requests': ['View Teachers', 'Add Teacher', 'Edit Teacher'],
+    '/teachers/onboarding': ['View Teachers', 'Add Teacher', 'Edit Teacher'],
     '/hod': ['View Departments', 'Manage Departments'],
     '/academics': ['View Courses', 'Manage Courses', 'View Departments', 'View Subjects', 'View Sections', 'View Study Materials'],
     '/assignments': ['View Assignments', 'Create Assignment', 'Edit Assignment', 'Delete Assignment', 'Evaluate Assignment'],
@@ -210,13 +241,14 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     '/admissions/rejected': ['View Admissions'],
     '/admissions/new': ['Add Admission'],
     '/admissions/reports': ['View Admissions'],
-    '/mess/dashboard': ['View Mess', 'Manage Rooms', 'View Hostels'],
-    '/mess/menu': ['View Mess', 'Manage Rooms', 'View Hostels'],
-    '/mess/students': ['View Mess', 'Manage Rooms', 'View Hostels'],
-    '/mess/stock': ['View Mess', 'Manage Rooms', 'View Hostels'],
-    '/mess/consumption': ['View Mess', 'Manage Rooms', 'View Hostels'],
-    '/mess/purchases': ['View Mess', 'Manage Rooms', 'View Hostels'],
-    '/mess/reports': ['View Mess', 'View All Reports', 'View Hostel Reports'],
+    '/mess/dashboard': ['View Mess', 'Manage Mess Menu', 'Manage Mess Stock', 'Manage Mess Purchases', 'View Mess Reports', 'Manage Rooms', 'View Hostels'],
+    '/mess/menu': ['View Mess', 'Manage Mess Menu', 'Manage Rooms', 'View Hostels'],
+    '/mess/students': ['View Mess', 'Manage Mess Stock', 'Manage Rooms', 'View Hostels'],
+    '/mess/stock': ['View Mess', 'Manage Mess Stock', 'Manage Rooms', 'View Hostels'],
+    '/mess/consumption': ['View Mess', 'Manage Mess Stock', 'Manage Rooms', 'View Hostels'],
+    '/mess/purchases': ['View Mess', 'Manage Mess Purchases', 'Manage Rooms', 'View Hostels'],
+    '/mess/complaints': ['View Mess', 'View Complaints', 'Manage Complaints', 'Manage Rooms', 'View Hostels'],
+    '/mess/reports': ['View Mess', 'View Mess Reports', 'View All Reports', 'View Hostel Reports'],
     '/fees': ['View Fees', 'Collect Fees', 'View Dashboard'],
   };
 
@@ -229,6 +261,8 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
 
   const isItemActive = (path) => {
     if (path === '/dashboard') return location.pathname === '/' || location.pathname === '/dashboard';
+    if (path.includes('?')) return `${location.pathname}${location.search}` === path;
+    if (path === '/teachers') return location.pathname === '/teachers' && !location.search.includes('tab=requests');
     return location.pathname === path || location.pathname.startsWith(path + '/');
   };
 
@@ -248,6 +282,15 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     icon: Settings,
     items: [
       {
+        name: 'Dashboard & Reports',
+        icon: LayoutDashboard,
+        path: '/dashboard',
+        subItems: [
+          { name: 'Overview Dashboard', path: '/dashboard', icon: LayoutDashboard },
+          { name: 'Master Reports & Analytics', path: '/reports', icon: PieChart },
+        ]
+      },
+      {
         name: 'Student Management',
         icon: GraduationCap,
         path: '/students',
@@ -256,8 +299,11 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         name: 'Teacher Management',
         icon: UserSquare2,
         path: '/teachers',
+        badge: pendingTeachersCount,
         subItems: [
           { name: 'Teachers Directory', path: '/teachers', icon: UserSquare2 },
+          { name: 'Pending Approvals', path: '/teachers?tab=requests', icon: ClipboardList, badge: pendingTeachersCount },
+          { name: 'Share Link & QR', path: '/teachers/onboarding', icon: UserPlus },
           { name: 'HOD Management', path: '/hod', icon: UsersRound },
         ]
       },
@@ -295,15 +341,6 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         path: '/notice',
       },
       {
-        name: 'Dashboard & Reports',
-        icon: LayoutDashboard,
-        path: '/dashboard',
-        subItems: [
-          { name: 'Overview Dashboard', path: '/dashboard', icon: LayoutDashboard },
-          { name: 'Master Reports & Analytics', path: '/reports', icon: PieChart },
-        ]
-      },
-      {
         name: 'Staff & Administration',
         icon: Settings,
         path: '/employees',
@@ -320,8 +357,8 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
   const premiumFeaturesSection = {
     sectionId: 'premium',
     sectionTitle: 'Premium Campus',
-    badgeText: isModuleUnlocked('all') ? '✨ UNLOCKED' : '🔒 PAID',
-    icon: Sparkles,
+    badgeText: isModuleUnlocked('all') ? 'UNLOCKED' : 'PAID',
+    icon: Crown,
     items: [
       {
         name: 'Hostel Management',
@@ -332,6 +369,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
           { name: 'Hostel Dashboard', path: '/hostel-warden/dashboard', icon: LayoutDashboard },
           { name: 'Rooms & Beds', path: '/hostel-warden/rooms', icon: Bed },
           { name: 'Student Allotment', path: '/hostel-warden/allotment', icon: UserPlus },
+          { name: 'Night Attendance', path: '/hostel-warden/attendance', icon: CheckSquare },
           { name: 'Assets & Inventory', path: '/hostel-warden/inventory', icon: ShoppingCart },
           { name: 'Hostel Notices', path: '/hostel-warden/notices', icon: ClipboardList },
         ]
@@ -348,6 +386,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
           { name: 'Stock & Inventory', path: '/mess/stock', icon: ShoppingCart },
           { name: 'Daily Consumption Log', path: '/mess/consumption', icon: ClipboardList },
           { name: 'Purchase Requests', path: '/mess/purchases', icon: FileText },
+          { name: 'Mess Food Complaints', path: '/mess/complaints', icon: AlertCircle },
         ]
       },
       {
@@ -399,9 +438,9 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         icon: TrendingUp,
         path: '/hostel-warden/reports',
         subItems: [
-          { name: 'Hostel Analytics Reports', path: '/hostel-warden/reports', icon: PieChart },
-          { name: 'Library Analytics Reports', path: '/library/reports', icon: PieChart },
-          { name: 'Mess Analytics Reports', path: '/mess/reports', icon: PieChart },
+          { name: 'Hostel Analytics Reports', path: '/hostel-warden/reports', icon: PieChart, moduleKey: 'hostel' },
+          { name: 'Library Analytics Reports', path: '/library/reports', icon: PieChart, moduleKey: 'library' },
+          { name: 'Mess Analytics Reports', path: '/mess/reports', icon: PieChart, moduleKey: 'mess' },
         ]
       }
     ]
@@ -419,6 +458,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
       { name: 'Study Materials', icon: BookOpen, path: '/student/materials', badge: unreadMaterials },
       { name: 'Assignments', icon: FileText, path: '/student/assignments', badge: unreadAssignments },
       { name: 'Hostel Room', icon: Bed, path: '/student/hostel' },
+      { name: 'Complaints', icon: AlertCircle, path: '/student/complaints' },
       { name: 'Notices', icon: ClipboardList, path: '/student/notices', badge: unreadNotices },
     ]
   };
@@ -470,20 +510,42 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
   } else if (roleLower === 'teacher' || roleLower === 'teacher role') {
     renderedSections = [teacherPortalSection];
   } else if (roleLower === 'hostel' || roleLower.includes('warden')) {
-    // Warden sees Premium hostel features
+    // Warden sees Premium hostel & mess features (excluding Library Reports)
     renderedSections = [{
       ...premiumFeaturesSection,
-      items: premiumFeaturesSection.items.filter(item => 
-        ['Hostel Management', 'Mess Management', 'Student In / Out Management', 'Leave & Outing Management', 'Visitor Management', 'Complaint & Discipline', 'Hostel & Library Reports'].includes(item.name)
-      )
+      items: premiumFeaturesSection.items
+        .filter(item =>
+          ['Hostel Management', 'Mess Management', 'Student In / Out Management', 'Leave & Outing Management', 'Visitor Management', 'Complaint & Discipline', 'Hostel & Library Reports'].includes(item.name)
+        )
+        .map(item =>
+          item.name === 'Hostel & Library Reports'
+            ? { ...item, subItems: item.subItems.filter(s => s.path !== '/library/reports') }
+            : item
+        )
+    }];
+  } else if (roleLower === 'mess manager' || roleLower === 'mess') {
+    // Mess Manager sees Mess Management & Mess Analytics Reports
+    renderedSections = [{
+      ...premiumFeaturesSection,
+      items: premiumFeaturesSection.items
+        .filter(item => ['Mess Management', 'Hostel & Library Reports'].includes(item.name))
+        .map(item =>
+          item.name === 'Hostel & Library Reports'
+            ? { ...item, name: 'Mess Reports', path: '/mess/reports', subItems: item.subItems.filter(s => s.path === '/mess/reports') }
+            : item
+        )
     }];
   } else if (roleLower === 'librarian') {
-    // Librarian sees Library features
+    // Librarian sees Library features only
     renderedSections = [{
       ...premiumFeaturesSection,
-      items: premiumFeaturesSection.items.filter(item => 
-        ['Library Management', 'Hostel & Library Reports'].includes(item.name)
-      )
+      items: premiumFeaturesSection.items
+        .filter(item => ['Library Management', 'Hostel & Library Reports'].includes(item.name))
+        .map(item =>
+          item.name === 'Hostel & Library Reports'
+            ? { ...item, name: 'Library Reports', path: '/library/reports', subItems: item.subItems.filter(s => s.path === '/library/reports') }
+            : item
+        )
     }];
   } else if (roleLower === 'hod' || adminInfo.designation === 'HOD') {
     renderedSections = [{
@@ -572,7 +634,12 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                     </span>
                   </div>
                   {section.badgeText && (
-                    <span className="px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider bg-amber-400/20 text-amber-300 rounded border border-amber-400/30 shadow-xs">
+                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider rounded border shadow-xs ${
+                      isPremium
+                        ? 'bg-amber-400/20 text-amber-300 border-amber-400/30'
+                        : 'bg-blue-500/20 text-blue-200 border-blue-400/30'
+                    }`}>
+                      {isPremium && <Crown size={9} className="text-amber-400 fill-amber-400" />}
                       {section.badgeText}
                     </span>
                   )}
@@ -591,7 +658,11 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                   const parentActive = isParentActive(item);
                   const Icon = item.icon;
 
-                  const isItemLocked = isPremium && !isModuleUnlocked(item.moduleKey);
+                  const isItemLocked = isPremium && (
+                    Array.isArray(item.subItems) && item.subItems.some(s => s.moduleKey)
+                      ? item.subItems.every(s => !isModuleUnlocked(s.moduleKey || item.moduleKey))
+                      : !isModuleUnlocked(item.moduleKey)
+                  );
 
                   // ── A. Item with Dropdown / Sub-Items ────────────────────────
                   if (hasSubs) {
@@ -628,11 +699,19 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                             <>
                               <span className="flex-1 truncate">{item.name}</span>
                               
-                              {/* Locked Indicator for Premium Suite if not unlocked */}
-                              {isItemLocked && (
+                              {/* Locked / Unlocked Golden Premium Indicator */}
+                              {isItemLocked ? (
                                 <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-amber-300 bg-amber-400/20 border border-amber-400/30 px-1.5 py-0.5 rounded shadow-2xs mr-1">
                                   <Lock size={9} className="stroke-[3]" />
                                   PAID
+                                </span>
+                              ) : isPremium && (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[9px] font-extrabold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-1.5 py-0.5 rounded shadow-2xs mr-1"
+                                  title="Premium Feature"
+                                >
+                                  <Crown size={9} className="text-amber-400 fill-amber-400" />
+                                  PRO
                                 </span>
                               )}
 
@@ -654,10 +733,13 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                             </>
                           )}
 
-                          {/* Collapsed view lock indicator */}
-                          {!isOpen && isItemLocked && (
-                            <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center text-[8px] font-black border border-sidebar shadow-xs">
-                              <Lock size={8} className="stroke-[3]" />
+                          {/* Collapsed view premium/lock indicator */}
+                          {!isOpen && isPremium && (
+                            <span
+                              className="absolute top-1 right-1 w-3.5 h-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center text-[8px] font-black border border-sidebar shadow-xs"
+                              title={isItemLocked ? 'Premium Feature (Locked)' : 'Premium Feature'}
+                            >
+                              {isItemLocked ? <Lock size={8} className="stroke-[3]" /> : <Crown size={8} className="stroke-[2.5] fill-slate-950/20" />}
                             </span>
                           )}
 
@@ -673,6 +755,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                             {item.subItems.map((sub) => {
                               const subActive = isItemActive(sub.path);
                               const SubIcon = sub.icon || FileText;
+                              const isSubLocked = isPremium && !isModuleUnlocked(sub.moduleKey || item.moduleKey);
                               
                               return (
                                 <Link
@@ -689,14 +772,25 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                                 >
                                   <SubIcon size={14} className={subActive ? 'text-white' : 'text-gray-400'} strokeWidth={subActive ? 2.5 : 2} />
                                   <span className="flex-1 truncate">{sub.name}</span>
-                                  {isItemLocked ? (
+                                  {isSubLocked ? (
                                     <Lock size={11} className="text-amber-400/80 stroke-[2] flex-shrink-0" />
-                                  ) : sub.badge > 0 && (
-                                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                                      subActive ? 'bg-white text-primary' : 'bg-red-500 text-white'
-                                    }`}>
-                                      {sub.badge}
-                                    </span>
+                                  ) : (
+                                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                                      {isPremium && (
+                                        <Crown
+                                          size={11}
+                                          className="text-amber-400 fill-amber-400/80 flex-shrink-0"
+                                          title="Premium Feature"
+                                        />
+                                      )}
+                                      {sub.badge > 0 && (
+                                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                                          subActive ? 'bg-white text-primary' : 'bg-red-500 text-white'
+                                        }`}>
+                                          {sub.badge}
+                                        </span>
+                                      )}
+                                    </div>
                                   )}
                                 </Link>
                               );
@@ -742,20 +836,36 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
                               <Lock size={9} className="stroke-[3]" />
                               PAID
                             </span>
-                          ) : item.badge > 0 && (
-                            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                              active ? 'bg-white text-primary' : 'bg-red-500 text-white shadow-xs'
-                            }`}>
-                              {item.badge}
-                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1.5 flex-shrink-0">
+                              {isPremium && (
+                                <span
+                                  className="inline-flex items-center gap-1 text-[9px] font-extrabold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-1.5 py-0.5 rounded shadow-2xs"
+                                  title="Premium Feature"
+                                >
+                                  <Crown size={9} className="text-amber-400 fill-amber-400" />
+                                  PRO
+                                </span>
+                              )}
+                              {item.badge > 0 && (
+                                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                                  active ? 'bg-white text-primary' : 'bg-red-500 text-white shadow-xs'
+                                }`}>
+                                  {item.badge}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </>
                       )}
 
-                      {/* Collapsed view lock indicator */}
-                      {!isOpen && isItemLocked && (
-                        <span className="absolute top-1 right-1 w-3.5 h-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center text-[8px] font-black border border-sidebar shadow-xs">
-                          <Lock size={8} className="stroke-[3]" />
+                      {/* Collapsed view premium/lock indicator */}
+                      {!isOpen && isPremium && (
+                        <span
+                          className="absolute top-1 right-1 w-3.5 h-3.5 bg-amber-400 text-slate-950 rounded-full flex items-center justify-center text-[8px] font-black border border-sidebar shadow-xs"
+                          title={isItemLocked ? 'Premium Feature (Locked)' : 'Premium Feature'}
+                        >
+                          {isItemLocked ? <Lock size={8} className="stroke-[3]" /> : <Crown size={8} className="stroke-[2.5] fill-slate-950/20" />}
                         </span>
                       )}
 

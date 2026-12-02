@@ -11,9 +11,6 @@ import SkeletonLoader from '../../components/SkeletonLoader';
 const INCIDENT_TYPES = ['Late return', 'Unauthorized absence', 'Property damage', 'Rule violation', 'Substance abuse', 'Other'];
 
 const Incidents = () => {
-  if (!checkPermission('View Hostels')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -30,10 +27,15 @@ const Incidents = () => {
     actionTaken: 'Under Investigation / Review',
     date: new Date().toISOString().split('T')[0]
   });
+  const canView = checkPermission('View Hostels');
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (canView) fetchData();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchData = async () => {
     try {

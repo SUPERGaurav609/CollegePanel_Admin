@@ -136,7 +136,9 @@ export const SocketProvider = ({ children }) => {
     // 2. Setup Firebase Foreground Push Listener (Fallback if socket is disconnected)
     let unsubscribeFCM = null;
     onForegroundMessage((payload) => {
-      const alertKey = payload.data?.appNo || payload.notification?.title;
+      const fTitle = payload.notification?.title || payload.data?.title || '';
+      const fBody = payload.notification?.body || payload.data?.body || payload.data?.message || '';
+      const alertKey = payload.data?.appNo || payload.data?.noticeId || payload.data?.assignmentId || payload.data?.materialId || `${fTitle}::${fBody}`;
       
       // If already shown by Socket.io, do not show duplicate toast!
       if (!shouldDisplayAlert(alertKey)) {
@@ -307,7 +309,7 @@ export const SocketProvider = ({ children }) => {
 
       // Handle real-time notifications (Assignments, Study Materials, Notices, etc.)
       const handleStudentNotification = (data) => {
-        const alertKey = (data.noticeId || data.extraData?.assignmentId || data.extraData?.materialId || data.message || data.title) + '_' + (data.studentId || data.recipientId || '');
+        const alertKey = data.notificationId || data.noticeId || data.extraData?.assignmentId || data.extraData?.materialId || data.assignmentId || data.materialId || `${data.title || ''}::${data.message || ''}`;
         if (!shouldDisplayAlert(alertKey)) return;
 
         playNotificationSound();
@@ -386,6 +388,10 @@ export const SocketProvider = ({ children }) => {
         window.dispatchEvent(new CustomEvent('student_content_updated', { detail: data }));
       };
 
+      newSocket.on('new_admission_alert', handleAdmissionAlert);
+      newSocket.on('admissions_updated', (data) => {
+        window.dispatchEvent(new CustomEvent('admissions_updated', { detail: data }));
+      });
       newSocket.on('new_student_notification', handleStudentNotification);
 
       // Listen for dual-channel targeted broadcast from college room
@@ -432,6 +438,8 @@ export const SocketProvider = ({ children }) => {
           handleStudentNotification(data);
           return;
         }
+        const key = data.notificationId || data.noticeId || `${data.title || ''}::${data.message || ''}`;
+        if (!shouldDisplayAlert(key)) return;
         playNotificationSound();
         toast(data.message, {
           icon: '🔔',
@@ -444,6 +452,15 @@ export const SocketProvider = ({ children }) => {
             fontWeight: '500'
           },
         });
+        window.dispatchEvent(new CustomEvent('live-notification', { detail: data }));
+      });
+
+      newSocket.on('teachers_updated', (data) => {
+        if (data?.title && shouldDisplayAlert(data.appNo || data.title)) {
+          playNotificationSound();
+          toast.success(`${data.title} — ${data.message || ''}`, { duration: 6000 });
+        }
+        window.dispatchEvent(new CustomEvent('teachers_updated', { detail: data }));
         window.dispatchEvent(new CustomEvent('live-notification', { detail: data }));
       });
 

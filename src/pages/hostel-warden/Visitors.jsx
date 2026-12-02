@@ -11,9 +11,6 @@ import SkeletonLoader from '../../components/SkeletonLoader';
 const RELATIONS = ['Father', 'Mother', 'Brother', 'Sister', 'Guardian', 'Friend', 'Other'];
 
 const Visitors = () => {
-  if (!checkPermission('View Hostels')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('All'); // All | inside | out
   const [visitors, setVisitors] = useState([]);
@@ -26,10 +23,15 @@ const Visitors = () => {
     studentId: '', relation: 'Father', purpose: ''
   });
   const [submitting, setSubmitting] = useState(false);
+  const canView = checkPermission('View Hostels');
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (canView) fetchData();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchData = async () => {
     try {

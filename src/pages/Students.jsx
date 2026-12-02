@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Search, ChevronDown, Eye, ChevronLeft, ChevronRight, Plus, X, 
-  Edit2, Trash2, AlertTriangle, Copy } from 'lucide-react';
+  Edit2, Trash2, AlertTriangle, Copy, Check, Link as LinkIcon, ExternalLink } from 'lucide-react';
 import axiosInstance from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
@@ -9,7 +9,7 @@ import SkeletonLoader from '../components/SkeletonLoader';
 import { checkPermission } from '../utils/checkPermission';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 const STATUS_OPTIONS = ['Active', 'Inactive', 'Graduated', 'Dropped'];
 const COURSE_OPTIONS = ['Diploma', 'B.Tech', 'M.Tech'];
@@ -33,6 +33,11 @@ const Students = () => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [viewTab, setViewTab] = useState('Personal');
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
+  const collegeId = adminInfo?.collegeId || adminInfo?._id;
+  const publicOnboardingUrl = collegeId ? `${window.location.origin}/public/admission/${collegeId}` : '';
 
   const [filters, setFilters] = useState({
     branch: 'All Branches',
@@ -143,7 +148,11 @@ const Students = () => {
     setEditFormData({ ...editFormData, [e.target.name]: e.target.value });
   };
 
-  const copyToClipboard = (text) => {
+  const copyToClipboard = (text, successMessage = 'Credentials copied to clipboard!', onSuccess) => {
+    const finish = () => {
+      toast.success(successMessage);
+      if (onSuccess) onSuccess();
+    };
     if (!navigator.clipboard) {
       const el = document.createElement('textarea');
       el.value = text;
@@ -151,13 +160,19 @@ const Students = () => {
       el.select();
       document.execCommand('copy');
       document.body.removeChild(el);
-      toast.success('Credentials copied to clipboard!');
+      finish();
       return;
     }
-    navigator.clipboard.writeText(text).then(() => {
-      toast.success('Credentials copied to clipboard!');
-    }).catch(() => {
-      toast.error('Failed to copy credentials');
+    navigator.clipboard.writeText(text).then(finish).catch(() => {
+      toast.error('Failed to copy to clipboard');
+    });
+  };
+
+  const handleCopyOnboardingLink = () => {
+    if (!publicOnboardingUrl) return;
+    copyToClipboard(publicOnboardingUrl, 'Public registration link copied!', () => {
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
     });
   };
 
@@ -171,6 +186,7 @@ const Students = () => {
       const studentNameSaved = formData.studentName;
       setFormData(initialFormState);
       fetchStudents();
+      fetchStaticData();
 
       if (res.data?.credentials) {
         const creds = res.data.credentials;
@@ -215,6 +231,7 @@ const Students = () => {
       setIsEditPanelOpen(false);
       setSelectedStudent(null);
       fetchStudents();
+      fetchStaticData();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update student');
     } finally {
@@ -279,7 +296,8 @@ const Students = () => {
       s.email || '',
       s.status || ''
     ]);
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csvEscape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvContent = [headers.map(csvEscape).join(','), ...rows.map(r => r.map(csvEscape).join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -335,7 +353,7 @@ const Students = () => {
     });
 
     doc.text('Students List', 14, 15);
-    doc.autoTable({
+    autoTable(doc, {
       head: [tableColumn],
       body: tableRows,
       startY: 20,
@@ -362,6 +380,52 @@ const Students = () => {
 
   return (
     <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 flex flex-col h-full font-['Inter']">
+
+      {/* Public Student Onboarding Link Bar */}
+      {publicOnboardingUrl && (
+        <div className="px-5 py-3.5 bg-emerald-50/60 border-b border-emerald-100 rounded-t-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <LinkIcon size={16} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold text-sidebar leading-tight">
+                Public Student Onboarding Form Link
+              </p>
+              <p className="text-[11px] text-gray-500">
+                Share this public admission registration link with prospective students
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto lg:max-w-xl">
+            <input
+              type="text"
+              readOnly
+              value={publicOnboardingUrl}
+              onClick={(e) => e.target.select()}
+              className="flex-1 min-w-0 bg-white border border-emerald-200 text-gray-700 text-[12px] font-medium px-3 py-2 rounded-lg focus:outline-none select-all"
+            />
+            <button
+              type="button"
+              onClick={handleCopyOnboardingLink}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-[12px] font-semibold transition-colors shadow-sm cursor-pointer"
+            >
+              {linkCopied ? <Check size={14} /> : <Copy size={14} />}
+              {linkCopied ? 'Copied!' : 'Copy Link'}
+            </button>
+            <a
+              href={publicOnboardingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-50 text-primary text-[12px] font-semibold transition-colors"
+              title="Open Public Registration Form"
+            >
+              <ExternalLink size={14} /> Open
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* Filters Top Row */}
       <div className="p-5 flex flex-col lg:flex-row gap-4 justify-between items-center border-b border-gray-50">
@@ -454,11 +518,22 @@ const Students = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
           <input
             type="text"
-            placeholder="Search by name or enrollment no."
-            defaultValue={filters.search}
+            placeholder="Search by name, ID, phone..."
+            value={filters.search}
+            onChange={(e) => handleFilterChange('search', e.target.value)}
             onKeyDown={handleSearch}
-            className="w-full bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-gray-400 shadow-sm"
+            className="w-full bg-white border border-gray-200 text-gray-700 py-2 pl-10 pr-8 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary placeholder:text-gray-400 shadow-sm"
           />
+          {filters.search && (
+            <button
+              type="button"
+              onClick={() => handleFilterChange('search', '')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+              title="Clear search"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
 
         <div className="relative w-full sm:w-auto">
@@ -529,8 +604,8 @@ const Students = () => {
               ) : (
                 students.map((row, index) => (
                   <tr key={row._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
-                    <td className="py-4 px-6 text-[13px] text-gray-600">{index + 1}</td>
-                    <td className="py-4 px-6 text-[13px] font-semibold text-primary cursor-pointer hover:underline">{row.studentId}</td>
+                    <td className="py-4 px-6 text-[13px] text-gray-600">{(pagination.page - 1) * pagination.limit + index + 1}</td>
+                    <td onClick={() => handleViewStudent(row)} className="py-4 px-6 text-[13px] font-semibold text-primary cursor-pointer hover:underline">{row.studentId}</td>
                     <td className="py-4 px-6 text-[13px] text-gray-800 font-medium">{row.studentName}</td>
                     <td className="py-4 px-6 text-[13px] text-gray-600">{row.branch}</td>
                     <td className="py-4 px-6 text-[13px] text-gray-600">{row.course}</td>
@@ -602,25 +677,37 @@ const Students = () => {
           >
             <ChevronLeft size={16} />
           </button>
-          {Array.from({ length: Math.min(pagination.pages, 5) }, (_, i) => {
-            const pageNum = i + 1;
+          {(() => {
+            const totalPages = pagination.pages || 1;
+            const current = pagination.page || 1;
+            const windowSize = Math.min(totalPages, 5);
+            let startPage = Math.max(1, current - Math.floor(windowSize / 2));
+            if (startPage + windowSize - 1 > totalPages) {
+              startPage = Math.max(1, totalPages - windowSize + 1);
+            }
+            const pageNumbers = Array.from({ length: windowSize }, (_, i) => startPage + i);
             return (
-              <button
-                key={pageNum}
-                onClick={() => handlePageChange(pageNum)}
-                className={`w-8 h-8 flex items-center justify-center rounded-lg text-[13px] font-semibold transition-colors ${
-                  pageNum === pagination.page
-                    ? 'bg-primary text-white'
-                    : 'border border-gray-200 text-gray-400 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {pageNum}
-              </button>
+              <>
+                {startPage > 1 && <span className="text-gray-400 text-[13px] px-1">...</span>}
+                {pageNumbers.map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    onClick={() => handlePageChange(pageNum)}
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg text-[13px] font-semibold transition-colors ${
+                      pageNum === current
+                        ? 'bg-primary text-white'
+                        : 'border border-gray-200 text-gray-400 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+                {startPage + windowSize - 1 < totalPages && (
+                  <span className="text-gray-400 text-[13px] px-1">...</span>
+                )}
+              </>
             );
-          })}
-          {pagination.pages > 5 && (
-            <span className="text-gray-400 text-[13px] px-1">...</span>
-          )}
+          })()}
           <button
             onClick={() => handlePageChange(pagination.page + 1)}
             disabled={pagination.page >= pagination.pages}
@@ -727,13 +814,9 @@ const Students = () => {
                       <div className="relative">
                         <select name="year" value={formData.year} onChange={handleInputChange} className="appearance-none w-full border border-gray-200 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-700 bg-white">
                           <option value="">Select Year/Sem</option>
-                          {filterOptions.years.map(y => (
+                          {Array.from(new Set([...(filterOptions.years || []), '1st Year', '2nd Year', '3rd Year', '4th Year'])).map(y => (
                             <option key={y} value={y}>{y}</option>
                           ))}
-                          <option value="1st Year">1st Year</option>
-                          <option value="2nd Year">2nd Year</option>
-                          <option value="3rd Year">3rd Year</option>
-                          <option value="4th Year">4th Year</option>
                         </select>
                         <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
                       </div>
@@ -868,13 +951,9 @@ const Students = () => {
                       <div className="relative">
                         <select name="year" value={editFormData.year} onChange={handleEditInputChange} className="appearance-none w-full border border-gray-200 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-700 bg-white">
                           <option value="">Select Year/Sem</option>
-                          {filterOptions.years.map(y => (
+                          {Array.from(new Set([...(filterOptions.years || []), '1st Year', '2nd Year', '3rd Year', '4th Year'])).map(y => (
                             <option key={y} value={y}>{y}</option>
                           ))}
-                          <option value="1st Year">1st Year</option>
-                          <option value="2nd Year">2nd Year</option>
-                          <option value="3rd Year">3rd Year</option>
-                          <option value="4th Year">4th Year</option>
                         </select>
                         <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
                       </div>

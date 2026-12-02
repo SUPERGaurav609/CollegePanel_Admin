@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, ExternalLink } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -41,6 +41,8 @@ const Login = () => {
           from = '/teacher-portal/dashboard';
         } else if (roleLower === 'hostel' || roleLower.includes('warden')) {
           from = '/hostel-warden/dashboard';
+        } else if (roleLower === 'mess manager' || roleLower === 'mess') {
+          from = '/mess/dashboard';
         } else if (roleLower === 'librarian') {
           from = '/library/dashboard';
         }
@@ -52,6 +54,26 @@ const Login = () => {
       setLoading(false);
     }
   };
+
+  /** Highlighted external attribution badge linking to DigiCoders. */
+  const renderDigiCodersBadge = (compact = false) => (
+    <a
+      href="https://digicoders.in/"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-accent border border-accent/70 shadow-[0_4px_16px_rgba(249,115,22,0.28)] backdrop-blur-sm transition-all duration-200 group ${
+        compact ? 'px-3.5 py-1 mb-2.5' : 'px-4 py-1.5 mb-3'
+      }`}
+    >
+      <span className={`text-white/90 font-semibold tracking-wide group-hover:text-white ${compact ? 'text-[11px]' : 'text-[12px]'}`}>
+        By
+      </span>
+      <span className={`text-accent group-hover:text-white font-extrabold tracking-wide transition-colors ${compact ? 'text-[13px]' : 'text-[14px]'}`}>
+        DigiCoders
+      </span>
+      <ExternalLink size={compact ? 12 : 13} className="text-accent group-hover:text-white transition-colors" />
+    </a>
+  );
 
   return (
     <div className="h-screen w-full overflow-hidden flex flex-col md:flex-row bg-[#F8F9FA] font-['Outfit']">
@@ -66,7 +88,7 @@ const Login = () => {
               className="h-12 lg:h-14 w-auto max-w-[260px] object-contain"
             />
           </div>
-          <h1 className="text-[22px] lg:text-[26px] font-black tracking-wide mb-1 font-['Outfit'] text-white">DigiCampusPro</h1>
+          {renderDigiCodersBadge(false)}
           <p className="text-accent text-xs font-bold tracking-widest uppercase">Smart Campus • Bright Future</p>
           <p className="text-white/70 text-xs mt-1 font-medium">Enterprise College & Campus ERP</p>
         </div>
@@ -89,7 +111,7 @@ const Login = () => {
             className="h-9 w-auto max-w-[200px] object-contain" 
           />
         </div>
-        <h1 className="text-[20px] font-black tracking-wider mb-1 font-['Outfit'] text-center text-white">DigiCampusPro</h1>
+        {renderDigiCodersBadge(true)}
         <p className="text-accent text-[11px] font-bold tracking-wider uppercase">Smart Campus • Bright Future</p>
       </div>
 
@@ -101,7 +123,7 @@ const Login = () => {
             <img src="/DigiCampus Logo.png" alt="DigiCampusPro" className="h-10 w-auto object-contain" />
           </div>
 
-          <h2 className="text-[28px] font-bold text-primary mb-2 font-['Outfit']">Welcome Back!</h2>
+          <h2 className="text-[28px] font-bold text-primary mb-2 font-['Outfit']">Welcome!</h2>
           <p className="text-[#6B7280] mb-6 lg:mb-8 font-['Inter'] text-[15px]">Sign in to your DigiCampusPro portal account</p>
 
           <form onSubmit={handleLogin} className="space-y-4 lg:space-y-5">

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { BookOpen, Calendar, Clock, User, ArrowRight } from 'lucide-react';
+import { BookOpen, Calendar, Clock, User } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';

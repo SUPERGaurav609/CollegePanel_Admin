@@ -8,9 +8,7 @@ import AccessDenied from '../../components/AccessDenied';
 import StudentDetailsModal from '../../components/StudentDetailsModal';
 
 const ApprovedApplications = () => {
-  if (!checkPermission('View Admissions')) {
-    return <AccessDenied />;
-  }
+  const canViewAdmissions = checkPermission('View Admissions');
   const [applications, setApplications] = useState([]);
   const [search, setSearch] = useState('');
   const [filterBranch, setFilterBranch] = useState('All Branches');
@@ -21,6 +19,7 @@ const ApprovedApplications = () => {
   const [selectedApp, setSelectedApp] = useState(null);
 
   const fetchApplications = async () => {
+    if (!canViewAdmissions) return;
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
@@ -41,15 +40,23 @@ const ApprovedApplications = () => {
 
   useEffect(() => {
     fetchApplications();
+    const handleRefresh = () => fetchApplications();
+    window.addEventListener('admissions_updated', handleRefresh);
+    return () => window.removeEventListener('admissions_updated', handleRefresh);
   }, []);
+
+  if (!canViewAdmissions) {
+    return <AccessDenied />;
+  }
 
   const branches = ['All Branches', ...new Set(applications.map(a => a.branch).filter(Boolean))];
   const sessions = ['All Sessions', ...new Set(applications.map(a => a.session || a.academicSession).filter(Boolean))];
   const years = ['All Years', ...new Set(applications.map(a => a.year).filter(Boolean))];
 
   const filteredApps = applications.filter(a => {
-    const matchSearch = a.name?.toLowerCase().includes(search.toLowerCase()) ||
-      a.appNo?.includes(search) || a.mobile?.includes(search);
+    const q = search.toLowerCase();
+    const matchSearch = a.name?.toLowerCase().includes(q) ||
+      a.appNo?.toLowerCase().includes(q) || a.mobile?.includes(search);
       
     const matchBranch = filterBranch === 'All Branches' || a.branch === filterBranch;
     const matchSession = filterSession === 'All Sessions' || (a.session || a.academicSession) === filterSession;

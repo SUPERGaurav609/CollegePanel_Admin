@@ -7,9 +7,7 @@ import { checkPermission } from '../utils/checkPermission';
 import AccessDenied from '../components/AccessDenied';
 
 const Hods = () => {
-  if (!checkPermission('View Departments') && !checkPermission('Manage Departments')) {
-    return <AccessDenied />;
-  }
+  const canViewDepts = checkPermission('View Departments') || checkPermission('Manage Departments');
   const [hods, setHods] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, pages: 1 });
@@ -54,15 +52,24 @@ const Hods = () => {
     }
   };
 
+  const isFirstSearchEffect = useRef(true);
+
   useEffect(() => {
+    if (!canViewDepts) return;
     fetchDepartments();
   }, []);
 
   useEffect(() => {
+    if (!canViewDepts) return;
     fetchHods(pagination.page, filterDepartment, searchQuery);
   }, [pagination.page, filterDepartment]);
 
   useEffect(() => {
+    if (!canViewDepts) return;
+    if (isFirstSearchEffect.current) {
+      isFirstSearchEffect.current = false;
+      return;
+    }
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     searchTimeout.current = setTimeout(() => {
       if (pagination.page !== 1) {
@@ -71,6 +78,7 @@ const Hods = () => {
         fetchHods(1, filterDepartment, searchQuery);
       }
     }, 400);
+    return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
   }, [searchQuery]);
 
   const fetchDepartments = async () => {
@@ -180,6 +188,10 @@ const Hods = () => {
     const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
     return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
   };
+
+  if (!canViewDepts) {
+    return <AccessDenied />;
+  }
 
   return (
     <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 flex flex-col h-full font-['Inter']">

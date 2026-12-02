@@ -9,43 +9,49 @@ import AccessDenied from '../../components/AccessDenied';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
 const Allotment = () => {
-  if (!checkPermission('Manage Allocations')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterBlock, setFilterBlock] = useState('All');
   const [filterStatus, setFilterStatus] = useState('Active');
   const [allotments, setAllotments] = useState([]);
+  const [allAllotments, setAllAllotments] = useState([]);
   const [students, setStudents] = useState([]);
   const [rooms, setRooms] = useState([]);
   const [blocks, setBlocks] = useState(['All']);
   const [loading, setLoading] = useState(true);
   const [showAllotModal, setShowAllotModal] = useState(false);
   const [newAllot, setNewAllot] = useState({ studentId: '', roomId: '' });
+  const canManage = checkPermission('Manage Allocations');
 
   useEffect(() => {
-    fetchData();
-  }, [filterStatus]);
+    if (canManage) fetchData();
+  }, [filterStatus, canManage]);
+
+  if (!canManage) {
+    return <AccessDenied />;
+  }
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [allocRes, studentsRes, roomsRes] = await Promise.all([
+      const [allocRes, allAllocRes, studentsRes, roomsRes] = await Promise.all([
         axiosInstance.get(`/hostel/allocations?status=${filterStatus}`),
-        axiosInstance.get('/students'),
+        axiosInstance.get('/hostel/allocations?status=All'),
+        axiosInstance.get('/students?limit=1000'),
         axiosInstance.get('/hostel/rooms')
       ]);
 
       const allots = allocRes.data || [];
+      const fullAllots = allAllocRes.data || allots;
       const allStudents = studentsRes.data.data || studentsRes.data || [];
       const allRooms = roomsRes.data.rooms || [];
 
       setAllotments(allots);
+      setAllAllotments(fullAllots);
       setStudents(allStudents);
       setRooms(allRooms);
 
       // Build dynamic block list from allotments
-      const uniqueBlocks = ['All', ...new Set(allots.map(a => a.roomId?.blockName).filter(Boolean))];
+      const uniqueBlocks = ['All', ...new Set(fullAllots.map(a => a.roomId?.blockName).filter(Boolean))];
       setBlocks(uniqueBlocks);
     } catch (error) {
       toast.error('Failed to load allotment data');
@@ -55,9 +61,9 @@ const Allotment = () => {
   };
 
   // ── Derived data ───────────────────────────────────────────────────
-  // Students not yet allocated to any active room
+  // Students not yet allocated to any active room (across all allocations regardless of current tab filter)
   const allocatedStudentIds = new Set(
-    allotments.filter(a => a.status === 'Active').map(a => a.studentId?._id?.toString())
+    allAllotments.filter(a => a.status === 'Active').map(a => a.studentId?._id?.toString())
   );
   const unallocatedStudents = students.filter(s => !allocatedStudentIds.has(s._id?.toString()));
 
@@ -65,9 +71,9 @@ const Allotment = () => {
   const availableRooms = rooms.filter(r => r.capacity > r.occupancy && r.status !== 'Maintenance');
 
   // Stats
-  const totalAllotments = allotments.length;
-  const activeCount = allotments.filter(a => a.status === 'Active').length;
-  const vacatedCount = allotments.filter(a => a.status === 'Vacated').length;
+  const totalAllotments = allAllotments.length;
+  const activeCount = allAllotments.filter(a => a.status === 'Active').length;
+  const vacatedCount = allAllotments.filter(a => a.status === 'Vacated').length;
 
   // ── Filter ─────────────────────────────────────────────────────────
   const filtered = allotments.filter(item => {

@@ -9,9 +9,7 @@ import AccessDenied from '../../components/AccessDenied';
 import StudentDetailsModal from '../../components/StudentDetailsModal';
 
 const RejectedApplications = () => {
-  if (!checkPermission('View Admissions')) {
-    return <AccessDenied />;
-  }
+  const canViewAdmissions = checkPermission('View Admissions');
   const [applications, setApplications] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -53,7 +51,8 @@ const RejectedApplications = () => {
       const token = localStorage.getItem('admin_token');
       await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${app._id}`, {
         stage: 'Application',
-        status: 'Pending'
+        status: 'Pending',
+        remarks: ''
       }, { headers: { Authorization: `Bearer ${token}` } });
 
       toast.success('Application restored to pending status!');
@@ -66,6 +65,7 @@ const RejectedApplications = () => {
   };
 
   const fetchApplications = async () => {
+    if (!canViewAdmissions) return;
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
@@ -86,11 +86,19 @@ const RejectedApplications = () => {
 
   useEffect(() => {
     fetchApplications();
+    const handleRefresh = () => fetchApplications();
+    window.addEventListener('admissions_updated', handleRefresh);
+    return () => window.removeEventListener('admissions_updated', handleRefresh);
   }, []);
 
+  if (!canViewAdmissions) {
+    return <AccessDenied />;
+  }
+
   const filteredApps = applications.filter(a => {
-    return a.name?.toLowerCase().includes(search.toLowerCase()) ||
-      a.appNo?.includes(search) || a.mobile?.includes(search);
+    const q = search.toLowerCase();
+    return a.name?.toLowerCase().includes(q) ||
+      a.appNo?.toLowerCase().includes(q) || a.mobile?.includes(search);
   });
 
   return (

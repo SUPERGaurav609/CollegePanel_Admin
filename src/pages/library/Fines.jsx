@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import axiosInstance from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../../utils/checkPermission';
+import AccessDenied from '../../components/AccessDenied';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import FineReceiptModal from './components/FineReceiptModal';
 
@@ -26,10 +27,15 @@ const Fines = () => {
   // Receipt Modal state
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [receiptModalData, setReceiptModalData] = useState(null);
+  const canView = checkPermission('View Books') || checkPermission('Collect Fine') || checkPermission('Return Book');
 
   useEffect(() => {
-    fetchFines();
-  }, []);
+    if (canView) fetchFines();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchFines = async () => {
     try {
@@ -74,6 +80,10 @@ const Fines = () => {
       toast.error('Enter a valid collection amount');
       return;
     }
+    if (amount > selectedFine.balance) {
+      toast.error(`Amount cannot exceed pending balance (₹${selectedFine.balance})`);
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -100,6 +110,20 @@ const Fines = () => {
       toast.error(error.response?.data?.message || 'Failed to collect fine');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleWaiveFine = async (item) => {
+    try {
+      await axiosInstance.post('/library/fines/collect', {
+        transactionId: item.transactionId,
+        action: 'waive',
+        waivedReason: 'Waived from Fines Desk'
+      });
+      toast.success(`Fine waived for ${item.memberName}`);
+      fetchFines();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to waive fine');
     }
   };
 
@@ -153,7 +177,7 @@ const Fines = () => {
 
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const userRole = adminInfo.role || 'college_admin';
-  const canEdit = checkPermission('Return Book') || userRole === 'Librarian' || userRole === 'Principal';
+  const canEdit = checkPermission('Collect Fine') || checkPermission('Return Book') || userRole === 'Librarian' || userRole === 'Principal';
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter']">
@@ -323,19 +347,28 @@ const Fines = () => {
 
                     <td className="py-3.5 px-5">
                       <div className="flex items-center justify-center gap-1.5">
-                        {/* Collect Payment Button */}
+                        {/* Collect Payment & Waive Buttons */}
                         {canEdit && item.balance > 0 && !isWaived && (
-                          <button 
-                            onClick={() => { 
-                              setSelectedFine(item); 
-                              setCollectAmount(item.balance.toString()); 
-                              setShowCollectModal(true); 
-                            }}
-                            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors shadow-sm" 
-                            title="Collect Payment"
-                          >
-                            <DollarSign size={13} /> Collect
-                          </button>
+                          <>
+                            <button 
+                              onClick={() => { 
+                                setSelectedFine(item); 
+                                setCollectAmount(item.balance.toString()); 
+                                setShowCollectModal(true); 
+                              }}
+                              className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors shadow-sm" 
+                              title="Collect Payment"
+                            >
+                              <DollarSign size={13} /> Collect
+                            </button>
+                            <button 
+                              onClick={() => handleWaiveFine(item)}
+                              className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-colors shadow-sm" 
+                              title="Waive Pending Fine"
+                            >
+                              Waive
+                            </button>
+                          </>
                         )}
 
                         {/* Print Receipt Button */}

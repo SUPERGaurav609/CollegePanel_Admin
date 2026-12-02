@@ -28,15 +28,13 @@ const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
 const genComplaintId = () => `CMP-${Date.now().toString().slice(-6)}`;
 
 const Complaints = () => {
-  if (!checkPermission('View Hostels')) {
-    return <AccessDenied />;
-  }
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
   const [filterPriority, setFilterPriority] = useState('All');
   const [complaints, setComplaints] = useState([]);
   const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, resolved: 0, rejected: 0 });
   const [loading, setLoading] = useState(true);
+  const canAccess = checkPermission('View Hostels') || checkPermission('View Complaints') || checkPermission('Manage Complaints');
 
   // Add modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -51,6 +49,7 @@ const Complaints = () => {
   const [replyText, setReplyText] = useState('');
 
   const fetchComplaints = useCallback(async () => {
+    if (!canAccess) return;
     try {
       setLoading(true);
       const params = new URLSearchParams({ category: 'Hostel', limit: 100 });
@@ -69,19 +68,25 @@ const Complaints = () => {
     } finally {
       setLoading(false);
     }
-  }, [filterStatus, filterPriority, search]);
+  }, [filterStatus, filterPriority, search, canAccess]);
 
   useEffect(() => {
+    if (!canAccess) return;
     const delay = setTimeout(fetchComplaints, 350); // debounce search
     return () => clearTimeout(delay);
-  }, [fetchComplaints]);
+  }, [fetchComplaints, canAccess]);
+
+  if (!canAccess) {
+    return <AccessDenied />;
+  }
 
   // ── Status Update ──────────────────────────────────────────────────
-  const handleUpdateStatus = async (id, status, adminReply = '') => {
+  const handleUpdateStatus = async (id, status, adminReply) => {
     try {
-      await axiosInstance.put(`/complaints/${id}`, { status, adminReply });
-      setComplaints(prev => prev.map(c => c._id === id ? { ...c, status, adminReply } : c));
+      const payload = adminReply !== undefined ? { status, adminReply } : { status };
+      await axiosInstance.put(`/complaints/${id}`, payload);
       toast.success(`Complaint marked as ${status}`);
+      fetchComplaints();
     } catch {
       toast.error('Failed to update complaint');
     }
@@ -91,10 +96,10 @@ const Complaints = () => {
   const handleReplySubmit = async (id, newStatus) => {
     try {
       await axiosInstance.put(`/complaints/${id}`, { status: newStatus, adminReply: replyText });
-      setComplaints(prev => prev.map(c => c._id === id ? { ...c, status: newStatus, adminReply: replyText } : c));
       toast.success(`Status updated to ${newStatus}`);
       setViewItem(null);
       setReplyText('');
+      fetchComplaints();
     } catch {
       toast.error('Failed to update');
     }
@@ -116,8 +121,8 @@ const Complaints = () => {
     if (!result.isConfirmed) return;
     try {
       await axiosInstance.delete(`/complaints/${item._id}`);
-      setComplaints(prev => prev.filter(c => c._id !== item._id));
       toast.success('Complaint deleted');
+      fetchComplaints();
     } catch {
       toast.error('Failed to delete complaint');
     }
@@ -343,7 +348,7 @@ const Complaints = () => {
                   <label className="block text-[12px] font-semibold text-gray-600 mb-1">Category</label>
                   <select required value={newComplaint.category} onChange={(e) => setNewComplaint({ ...newComplaint, category: e.target.value })}
                     className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary">
-                    {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    {['Hostel'].map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <div>

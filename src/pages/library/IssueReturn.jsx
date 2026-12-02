@@ -9,12 +9,11 @@ import AccessDenied from '../../components/AccessDenied';
 import FineReceiptModal from './components/FineReceiptModal';
 
 const IssueReturn = () => {
-  if (!checkPermission('Issue Book') && !checkPermission('Return Book')) {
-    return <AccessDenied />;
-  }
   const [activeTab, setActiveTab] = useState('Issue');
   const [memberSearch, setMemberSearch] = useState('');
   const [bookSearch, setBookSearch] = useState('');
+  const [memberResults, setMemberResults] = useState([]);
+  const [bookResults, setBookResults] = useState([]);
   const [selectedMember, setSelectedMember] = useState(null);
   const [selectedBook, setSelectedBook] = useState(null);
 
@@ -44,6 +43,7 @@ const IssueReturn = () => {
 
   const [activeIssuedList, setActiveIssuedList] = useState([]);
   const [loadingActiveIssues, setLoadingActiveIssues] = useState(false);
+  const canAccess = checkPermission('Issue Book') || checkPermission('Return Book');
 
   const fetchActiveIssues = async () => {
     try {
@@ -58,8 +58,8 @@ const IssueReturn = () => {
   };
 
   useEffect(() => {
-    fetchActiveIssues();
-  }, [activeTab]);
+    if (canAccess) fetchActiveIssues();
+  }, [activeTab, canAccess]);
 
   useEffect(() => {
     let days = 14;
@@ -72,18 +72,28 @@ const IssueReturn = () => {
     }));
   }, [issueData.borrowType]);
 
+  if (!canAccess) {
+    return <AccessDenied />;
+  }
+
   const handleMemberSearch = async (e) => {
     e.preventDefault();
     if(!memberSearch) return;
     try {
       const res = await axiosInstance.get(`/library/members?search=${memberSearch}`);
       const members = res.data.members || [];
-      if (members.length > 0) {
+      if (members.length === 1) {
         setSelectedMember(members[0]);
+        setMemberResults([]);
         setMemberSearch('');
-        toast.success('Member found');
+        toast.success('Member selected');
+      } else if (members.length > 1) {
+        setMemberResults(members);
+        setSelectedMember(members[0]);
+        toast.success(`${members.length} members matched — pick one below`);
       } else {
         toast.error('Member not found!');
+        setMemberResults([]);
         setSelectedMember(null);
       }
     } catch(err) {
@@ -96,17 +106,36 @@ const IssueReturn = () => {
     if(!bookSearch) return;
     try {
       const res = await axiosInstance.get(`/library/books?search=${bookSearch}`);
-      const books = res.data.books || [];
-      if (books.length > 0) {
+      const books = (res.data.books || []).filter(b => b.availableCopies > 0);
+      if (books.length === 1) {
         setSelectedBook(books[0]);
+        setBookResults([]);
         setBookSearch('');
-        toast.success('Book found');
+        toast.success('Available book selected');
+      } else if (books.length > 1) {
+        setBookResults(books);
+        setSelectedBook(books[0]);
+        toast.success(`${books.length} available books matched — pick one below`);
       } else {
-        toast.error('Book not found!');
+        toast.error('No available copies found for that search!');
+        setBookResults([]);
         setSelectedBook(null);
       }
     } catch(err) {
       toast.error('Error searching book');
+    }
+  };
+
+  const handleRenewTransaction = async (t, e) => {
+    e.stopPropagation();
+    try {
+      const baseDate = t.dueDate && new Date(t.dueDate) > new Date() ? new Date(t.dueDate) : new Date();
+      const newDue = new Date(baseDate.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      await axiosInstance.post(`/library/transactions/${t._id}/renew`, { dueDate: newDue });
+      toast.success(`Renewed "${t.bookId?.title || 'Book'}" by 7 days (Due: ${newDue})`);
+      fetchActiveIssues();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to renew transaction');
     }
   };
 
@@ -200,12 +229,13 @@ const IssueReturn = () => {
       setIsSubmitting(true);
       
       const isFineApplicable = returnDetails.fine > 0;
+      const parsedPaid = paidAmount !== '' && !isNaN(parseFloat(paidAmount)) ? parseFloat(paidAmount) : returnDetails.fine;
       const payload = {
         transactionId: returnDetails.transactionId,
         condition: bookCondition,
         fineAmount: returnDetails.fine,
         fineAction: isFineApplicable ? fineAction : 'none',
-        paidAmount: isFineApplicable && fineAction === 'collect_now' ? (parseFloat(paidAmount) || returnDetails.fine) : 0,
+        paidAmount: isFineApplicable && fineAction === 'collect_now' ? parsedPaid : 0,
         paymentMode: isFineApplicable && fineAction === 'collect_now' ? paymentMode : isFineApplicable && fineAction === 'waive' ? 'Waived' : 'None',
         waivedReason: isFineApplicable && fineAction === 'waive' ? (customWaiveNote ? `${waivedReason}: ${customWaiveNote}` : waivedReason) : undefined,
         remarks: returnRemarks || `Returned in ${bookCondition} condition`
@@ -276,6 +306,22 @@ const IssueReturn = () => {
                 </button>
               </form>
 
+              {memberResults.length > 1 && (
+                <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-100 max-h-36 overflow-y-auto">
+                  {memberResults.map((m) => (
+                    <button
+                      key={m._id}
+                      type="button"
+                      onClick={() => setSelectedMember(m)}
+                      className={`w-full text-left px-3 py-2 text-[12px] hover:bg-primary/5 flex justify-between ${selectedMember?._id === m._id ? 'bg-primary/10 font-bold' : ''}`}
+                    >
+                      <span>{m.name}</span>
+                      <span className="text-gray-400">{m.type} • {m.code}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {selectedMember && (
                 <div className="bg-white p-3.5 rounded-lg border border-gray-100 flex items-center justify-between">
                   <div>
@@ -301,6 +347,22 @@ const IssueReturn = () => {
                   <Search size={15} /> Find
                 </button>
               </form>
+
+              {bookResults.length > 1 && (
+                <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-100 max-h-36 overflow-y-auto">
+                  {bookResults.map((b) => (
+                    <button
+                      key={b._id}
+                      type="button"
+                      onClick={() => setSelectedBook(b)}
+                      className={`w-full text-left px-3 py-2 text-[12px] hover:bg-primary/5 flex justify-between ${selectedBook?._id === b._id ? 'bg-primary/10 font-bold' : ''}`}
+                    >
+                      <span className="truncate mr-2">{b.title}</span>
+                      <span className="text-gray-400 shrink-0">{b.accessionNo} ({b.availableCopies} avail)</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {selectedBook && (
                 <div className="bg-white p-3.5 rounded-lg border border-gray-100 space-y-1 text-[13px]">
@@ -480,9 +542,19 @@ const IssueReturn = () => {
                           <span className="font-medium text-gray-700">
                             👤 {t.studentId?.studentName || (t.studentId?.firstName ? `${t.studentId.firstName} ${t.studentId.lastName || ''}`.trim() : t.memberName) || 'Student'}
                           </span>
-                          <span className="text-gray-400">
-                            Due: {new Date(t.dueDate).toLocaleDateString()}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-gray-400">
+                              Due: {new Date(t.dueDate).toLocaleDateString()}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => handleRenewTransaction(t, e)}
+                              className="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 transition-colors"
+                              title="Extend due date by 7 days"
+                            >
+                              +7d Renew
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );

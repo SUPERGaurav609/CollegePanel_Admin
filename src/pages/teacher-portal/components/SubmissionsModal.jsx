@@ -3,6 +3,18 @@ import { X, ExternalLink, CheckCircle } from 'lucide-react';
 import axiosInstance from '../../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 
+const resolveFileUrl = (url) => {
+  if (!url) return '#';
+  const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    if (url.includes('localhost:') && url.includes('/uploads/')) {
+      return `${baseUrl}${url.substring(url.indexOf('/uploads/'))}`;
+    }
+    return url;
+  }
+  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
+};
+
 const SubmissionsModal = ({ assignment, onClose }) => {
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -118,7 +130,7 @@ const SubmissionsModal = ({ assignment, onClose }) => {
                         </td>
                         <td className="p-4">
                           {sub.fileUrl ? (
-                            <a href={sub.fileUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-primary hover:text-primary-hover font-semibold">
+                            <a href={resolveFileUrl(sub.fileUrl)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-sm text-primary hover:text-primary-hover font-semibold">
                               <ExternalLink size={14} /> View File
                             </a>
                           ) : (

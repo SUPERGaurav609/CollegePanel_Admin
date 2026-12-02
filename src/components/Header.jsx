@@ -1,7 +1,7 @@
 import { Menu, Plus, Maximize, Bell, Volume2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import { playNotificationSound } from '../context/SocketContext';
 
 
@@ -9,7 +9,8 @@ export const Header = ({ onMenuClick }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
+  const [adminInfo, setAdminInfo] = useState(() => JSON.parse(localStorage.getItem('admin_info') || '{}'));
+  const [logoError, setLogoError] = useState(false);
   const userRole = adminInfo.role || 'college_admin';
   const isStudent = userRole.toLowerCase() === 'student';
   const isTeacher = userRole.toLowerCase() === 'teacher' || userRole.toLowerCase() === 'teacher role';
@@ -17,6 +18,47 @@ export const Header = ({ onMenuClick }) => {
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  useEffect(() => {
+    const syncAdminInfo = () => {
+      const latest = JSON.parse(localStorage.getItem('admin_info') || '{}');
+      setAdminInfo(latest);
+      setLogoError(false);
+    };
+
+    window.addEventListener('storage', syncAdminInfo);
+    window.addEventListener('college_modules_updated', syncAdminInfo);
+
+    // Fetch live college logo/profile if user's primary avatar is not yet cached in localStorage
+    const needsAvatarFetch = userRole === 'college_admin' ? !adminInfo.collegeLogo : !adminInfo.profilePhoto;
+    if (needsAvatarFetch) {
+      axiosInstance.get('/college-admin/me')
+        .then((res) => {
+          const data = res.data || {};
+          const logo = data.collegeDetails?.collegeLogo || data.collegeLogo || '';
+          const photo = data.profilePhoto || '';
+          if (logo || photo || data.name || data.collegeName) {
+            const current = JSON.parse(localStorage.getItem('admin_info') || '{}');
+            const updated = {
+              ...current,
+              name: data.name || current.name,
+              collegeName: data.collegeDetails?.collegeName || data.collegeName || current.collegeName,
+              collegeLogo: logo || current.collegeLogo || '',
+              profilePhoto: photo || current.profilePhoto || '',
+            };
+            localStorage.setItem('admin_info', JSON.stringify(updated));
+            setAdminInfo(updated);
+            setLogoError(false);
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener('storage', syncAdminInfo);
+      window.removeEventListener('college_modules_updated', syncAdminInfo);
+    };
+  }, []);
 
   const fetchNotifications = async () => {
     try {
@@ -170,23 +212,25 @@ export const Header = ({ onMenuClick }) => {
   };
 
   const getHeaderContent = () => {
-    const roleStr = localStorage.getItem('role') || 'Admin';
+    const roleStr = adminInfo.role === 'college_admin' ? 'College Admin' : (adminInfo.role || 'Admin');
     const formattedRole = roleStr.charAt(0).toUpperCase() + roleStr.slice(1);
-    const userStr = localStorage.getItem('user');
-    let userName = formattedRole;
-    if (userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        userName = user.name || user.studentName || formattedRole;
-      } catch (e) {}
-    }
+    const userName = adminInfo.name || adminInfo.studentName || formattedRole;
 
     switch (location.pathname) {
       case '/dashboard':
       case '/':
         return { title: `Good Morning, ${userName.split(' ')[0]}!`, subtitle: "Here's your latest overview." };
       case '/admissions':
-        return { title: 'Admissions', subtitle: 'Home > Admissions', isBreadcrumb: true };
+      case '/admissions/dashboard':
+        return { title: 'Admissions Dashboard', subtitle: 'Admissions > Dashboard', isBreadcrumb: true };
+      case '/admissions/applications':
+        return { title: 'Pending Applications', subtitle: 'Admissions > Pending Applications', isBreadcrumb: true };
+      case '/admissions/approved':
+        return { title: 'Approved Applications', subtitle: 'Admissions > Approved Students', isBreadcrumb: true };
+      case '/admissions/rejected':
+        return { title: 'Rejected Applications', subtitle: 'Admissions > Rejected Students', isBreadcrumb: true };
+      case '/admissions/reports':
+        return { title: 'Admission Reports', subtitle: 'Admissions > Reports Center', isBreadcrumb: true };
       case '/students':
         return { title: 'Students', subtitle: 'Home > Students', isBreadcrumb: true };
       case '/academics':
@@ -240,8 +284,27 @@ export const Header = ({ onMenuClick }) => {
         return { title: 'Discipline Incidents', subtitle: 'Hostel > Incidents', isBreadcrumb: true };
       case '/hostel-warden/notices':
         return { title: 'Hostel Notices', subtitle: 'Hostel > Notice Board', isBreadcrumb: true };
+      case '/hostel-warden/attendance':
+        return { title: 'Hostel Attendance', subtitle: 'Hostel > Night Roll Call', isBreadcrumb: true };
       case '/hostel-warden/reports':
         return { title: 'Hostel Reports', subtitle: 'Hostel > Reports Center', isBreadcrumb: true };
+      case '/mess':
+      case '/mess/dashboard':
+        return { title: 'Mess Dashboard', subtitle: 'Mess > Dashboard', isBreadcrumb: true };
+      case '/mess/menu':
+        return { title: 'Weekly Meal Menu', subtitle: 'Mess > Meal Menu', isBreadcrumb: true };
+      case '/mess/students':
+        return { title: 'Mess Enrolled Students', subtitle: 'Mess > Students', isBreadcrumb: true };
+      case '/mess/stock':
+        return { title: 'Mess Stock & Inventory', subtitle: 'Mess > Stock Inventory', isBreadcrumb: true };
+      case '/mess/consumption':
+        return { title: 'Daily Food Consumption', subtitle: 'Mess > Consumption Log', isBreadcrumb: true };
+      case '/mess/purchases':
+        return { title: 'Purchase Requests', subtitle: 'Mess > Purchase Orders', isBreadcrumb: true };
+      case '/mess/complaints':
+        return { title: 'Mess Food Complaints', subtitle: 'Mess > Complaints', isBreadcrumb: true };
+      case '/mess/reports':
+        return { title: 'Mess Analytics Reports', subtitle: 'Mess > Reports Center', isBreadcrumb: true };
       case '/reports':
         return { title: '', subtitle: '', isBreadcrumb: false };
       case '/notice':
@@ -252,8 +315,37 @@ export const Header = ({ onMenuClick }) => {
         return { title: `${formattedRole} Profile`, subtitle: 'Home > Profile', isBreadcrumb: true };
       case '/notifications':
         return { title: 'Notifications', subtitle: 'Home > Notifications', isBreadcrumb: true };
+      case '/assignments':
+        return { title: 'Assignments', subtitle: 'Home > Assignments', isBreadcrumb: true };
+      case '/study-materials':
+        return { title: 'Study Materials', subtitle: 'Home > Study Materials', isBreadcrumb: true };
+      case '/teacher-portal/dashboard':
+        return { title: `Welcome, ${userName.split(' ')[0]}!`, subtitle: 'Teacher Portal > Dashboard', isBreadcrumb: true };
+      case '/teacher-portal/my-classes':
+        return { title: 'My Classes', subtitle: 'Teacher Portal > My Classes', isBreadcrumb: true };
+      case '/teacher-portal/attendance':
+        return { title: 'Class Attendance', subtitle: 'Teacher Portal > Attendance', isBreadcrumb: true };
+      case '/teacher-portal/assignments':
+        return { title: 'Class Assignments', subtitle: 'Teacher Portal > Assignments', isBreadcrumb: true };
+      case '/teacher-portal/study-materials':
+        return { title: 'Study Materials', subtitle: 'Teacher Portal > Study Materials', isBreadcrumb: true };
+      case '/teacher-portal/notices':
+        return { title: 'Class Notices', subtitle: 'Teacher Portal > Notices', isBreadcrumb: true };
+      case '/teacher-portal/complaints':
+        return { title: 'My Complaints', subtitle: 'Teacher Portal > Complaints', isBreadcrumb: true };
       case '/student-portal':
-        return { title: `Welcome, ${userName}`, subtitle: 'Student Portal Dashboard', isBreadcrumb: true };
+      case '/student/dashboard':
+        return { title: `Welcome, ${userName.split(' ')[0]}!`, subtitle: 'Student Portal Dashboard', isBreadcrumb: true };
+      case '/student/attendance':
+        return { title: 'My Attendance', subtitle: 'Student Portal > Attendance', isBreadcrumb: true };
+      case '/student/assignments':
+        return { title: 'My Assignments', subtitle: 'Student Portal > Assignments', isBreadcrumb: true };
+      case '/student/materials':
+        return { title: 'Study Materials', subtitle: 'Student Portal > Study Materials', isBreadcrumb: true };
+      case '/student/notices':
+        return { title: 'Notice Board', subtitle: 'Student Portal > Notices', isBreadcrumb: true };
+      case '/student/profile':
+        return { title: 'My Profile', subtitle: 'Student Portal > Profile', isBreadcrumb: true };
       default:
         return { title: 'Dashboard', subtitle: 'Welcome to the panel' };
     }
@@ -396,24 +488,38 @@ export const Header = ({ onMenuClick }) => {
         </div>
         
         <div 
-          onClick={() => navigate('/profile')}
+          onClick={() => navigate(isStudent ? '/student/profile' : '/profile')}
           className="flex items-center gap-3 pl-4 border-l border-gray-100 cursor-pointer group"
         >
           {(() => {
-            const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
             const userName = adminInfo.name || 'Admin User';
-            const userRole = adminInfo.role || 'college_admin';
             const displayRole = adminInfo.designation === 'HOD' ? 'HOD' : (userRole === 'college_admin' ? 'College Admin' : userRole);
             const initial = userName.charAt(0).toUpperCase();
+            const isCollegeAdmin = userRole === 'college_admin';
+            const avatarPath = isCollegeAdmin
+              ? (adminInfo.collegeLogo || adminInfo.profilePhoto || '')
+              : (adminInfo.profilePhoto || adminInfo.collegeLogo || '');
+            const avatarUrl = avatarPath ? getAssetUrl(avatarPath) : '';
+            const isPersonalPhoto = !isCollegeAdmin && Boolean(adminInfo.profilePhoto);
             return (
               <>
-                <div className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-primary text-white flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm transition-transform group-hover:scale-105">
-                  <span className="font-bold text-[13px] font-['Outfit']">{initial}</span>
+                <div className={`w-8 h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm transition-transform group-hover:scale-105 ${
+                  avatarUrl && !logoError ? 'bg-white border border-gray-200' : 'bg-primary text-white'
+                }`}>
+                  {avatarUrl && !logoError ? (
+                    <img
+                      src={avatarUrl}
+                      alt={userName}
+                      className={`w-full h-full ${isPersonalPhoto ? 'object-cover' : 'object-contain p-0.5'}`}
+                      onError={() => setLogoError(true)}
+                    />
+                  ) : (
+                    <span className="font-bold text-[13px] font-['Outfit']">{initial}</span>
+                  )}
                 </div>
                 <div className="hidden md:block">
                   <div className="text-[13px] font-bold text-gray-800 flex items-center gap-1 font-['Inter']">
                     {userName}
-                    {/* <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400 group-hover:text-gray-600 transition-colors"><path d="m6 9 6 6 6-6"/></svg> */}
                   </div>
                   <div className="text-[11px] text-gray-500 font-medium font-['Inter']">{displayRole}</div>
                 </div>

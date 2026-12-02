@@ -9,9 +9,7 @@ import StudentDetailsModal from '../../components/StudentDetailsModal';
 import Swal from 'sweetalert2';
 
 const Applications = () => {
-  if (!checkPermission('View Admissions')) {
-    return <AccessDenied />;
-  }
+  const canViewAdmissions = checkPermission('View Admissions');
   const [applications, setApplications] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -20,6 +18,7 @@ const Applications = () => {
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetchApplications = async () => {
+    if (!canViewAdmissions) return;
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
@@ -40,11 +39,19 @@ const Applications = () => {
 
   useEffect(() => {
     fetchApplications();
+    const handleRefresh = () => fetchApplications();
+    window.addEventListener('admissions_updated', handleRefresh);
+    return () => window.removeEventListener('admissions_updated', handleRefresh);
   }, []);
 
+  if (!canViewAdmissions) {
+    return <AccessDenied />;
+  }
+
   const filteredApps = applications.filter(a => {
-    return a.name?.toLowerCase().includes(search.toLowerCase()) ||
-      a.appNo?.includes(search) || a.mobile?.includes(search);
+    const q = search.toLowerCase();
+    return a.name?.toLowerCase().includes(q) ||
+      a.appNo?.toLowerCase().includes(q) || a.mobile?.includes(search);
   });
 
   const handleApprove = async (appId) => {
@@ -69,7 +76,7 @@ const Applications = () => {
       }, { headers: { Authorization: `Bearer ${token}` } });
 
       // Step 2: Register student
-      await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}/register`, {}, {
+      const regRes = await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}/register`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
@@ -77,6 +84,22 @@ const Applications = () => {
       setShowViewModal(false);
       window.dispatchEvent(new Event('admissions_updated'));
       fetchApplications(); // Refresh list to remove approved one
+
+      const creds = regRes.data?.credentials;
+      if (creds) {
+        Swal.fire({
+          title: 'Student Registered!',
+          html: `
+            <div style="text-align:left;background:#f8fafc;padding:14px;border-radius:10px;font-family:monospace;font-size:13px;border:1px solid #e2e8f0;">
+              <p style="margin:4px 0;"><strong>Student ID:</strong> ${creds.studentId || '-'}</p>
+              <p style="margin:4px 0;"><strong>Username:</strong> ${creds.username || '-'}</p>
+              <p style="margin:4px 0;"><strong>Password:</strong> ${creds.password || '-'}</p>
+            </div>
+          `,
+          icon: 'success',
+          confirmButtonColor: 'var(--color-primary)'
+        });
+      }
     } catch (error) {
       console.error(error);
       toast.error(error.response?.data?.message || 'Failed to approve application');

@@ -6,7 +6,7 @@ import {
   ChevronRight, BarChart2, Table2, Search, X,
   ArrowUpDown, ArrowUp, ArrowDown, 
   Sparkles, Brain, TrendingUp, AlertTriangle, CheckCircle2,
-  Clock, PieChart as PieIcon, Lock, Zap, UtensilsCrossed,
+  Clock, PieChart as PieIcon, Lock, Crown, Zap, UtensilsCrossed,
   Bot, PhoneCall, ShieldCheck
 } from 'lucide-react';
 import Highcharts from 'highcharts';
@@ -80,10 +80,10 @@ const getModulesList = () => [
     bg: 'bg-amber-50',
     endpoint: '/reports/hostel',
     reports: [
-      { id: 'Room Occupancy', name: 'Room Occupancy Matrix', filters: [] },
-      { id: 'Student Allotments', name: 'Student Bed Allotments', filters: [] },
-      { id: 'Leave & Outings', name: 'Leave & Outing Logs', filters: [] },
-      { id: 'Hostel Incidents', name: 'Hostel Discipline Incidents', filters: [] }
+      { id: 'Room Occupancy', name: 'Room Occupancy Matrix', filters: ['status', 'search'] },
+      { id: 'Student Allotments', name: 'Student Bed Allotments', filters: ['date', 'status', 'search'] },
+      { id: 'Leave & Outings', name: 'Leave & Outing Logs', filters: ['date', 'status', 'search'] },
+      { id: 'Hostel Incidents', name: 'Hostel Discipline Incidents', filters: ['date', 'status', 'search'] }
     ]
   },
   {
@@ -96,10 +96,10 @@ const getModulesList = () => [
     bg: 'bg-amber-50',
     endpoint: '/reports/library',
     reports: [
-      { id: 'Issued Books', name: 'Issued Books Circulation', filters: [] },
-      { id: 'Overdue Books', name: 'Overdue Books & Fines', filters: [] },
-      { id: 'Book Catalog', name: 'Complete Book Catalog', filters: [] },
-      { id: 'Lost & Damaged Books', name: 'Lost & Damaged Claims', filters: [] }
+      { id: 'Issued Books', name: 'Issued Books Circulation', filters: ['date', 'status', 'search'] },
+      { id: 'Overdue Books', name: 'Overdue Books & Fines', filters: ['search'] },
+      { id: 'Book Catalog', name: 'Complete Book Catalog', filters: ['status', 'search'] },
+      { id: 'Lost & Damaged Books', name: 'Lost & Damaged Claims', filters: ['date', 'status'] }
     ]
   },
   {
@@ -112,9 +112,10 @@ const getModulesList = () => [
     bg: 'bg-amber-50',
     endpoint: '/reports/mess',
     reports: [
-      { id: 'Daily Consumption', name: 'Daily Food Consumption', filters: [] },
-      { id: 'Stock Inventory', name: 'Kitchen Stock & Wastage', filters: [] },
-      { id: 'Purchase Requests', name: 'Purchase Invoices & Orders', filters: [] }
+      { id: 'Daily Consumption', name: 'Daily Food Consumption', filters: ['date', 'search'] },
+      { id: 'Stock Inventory', name: 'Kitchen Stock & Wastage', filters: ['status', 'search'] },
+      { id: 'Purchase Requests', name: 'Purchase Invoices & Orders', filters: ['date', 'status', 'search'] },
+      { id: 'Enrolled Students', name: 'Mess Enrolled Students', filters: ['status'] }
     ]
   }
 ];
@@ -122,7 +123,7 @@ const getModulesList = () => [
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const getDateRange = (preset) => {
   const now = new Date();
-  const fmt = (d) => d.toISOString().split('T')[0];
+  const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   if (preset === 'Today') return { start: fmt(now), end: fmt(now) };
   if (preset === 'Yesterday') {
     const y = new Date(now); y.setDate(y.getDate() - 1);
@@ -252,19 +253,7 @@ ${aiInsightsHtml}
 
 // ── Main Reports Component ────────────────────────────────────────────────────
 const Reports = () => {
-  if (!checkPermission('View All Reports') && !checkPermission('Export Reports') && !checkPermission('Generate Custom Reports')) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] bg-white rounded-2xl border border-gray-100 p-8 shadow-sm">
-        <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-red-500 mb-4">
-          <ShieldAlert size={32} />
-        </div>
-        <h2 className="text-xl font-bold text-gray-800">Access Denied</h2>
-        <p className="text-gray-500 mt-2 text-center max-w-md">
-          Aapke paas is page ko view karne ki permission nahi hai. Please contact admin.
-        </p>
-      </div>
-    );
-  }
+  const canAccessReports = checkPermission('View All Reports') || checkPermission('Export Reports') || checkPermission('Generate Custom Reports');
 
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const collegeName = adminInfo.collegeName || 'DigiCampusPro';
@@ -329,9 +318,11 @@ const Reports = () => {
   const [sortDirection, setSortDirection] = useState('asc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [resetTick, setResetTick] = useState(0);
 
   // Fetch filter options once
   useEffect(() => {
+    if (!canAccessReports) return;
     const fetchOptions = async () => {
       try {
         const res = await axiosInstance.get('/reports/options');
@@ -376,6 +367,7 @@ const Reports = () => {
     setFilterType('All');
     setSearchTerm('');
     setCurrentPage(1);
+    setResetTick(t => t + 1);
   };
 
   const generate = useCallback(async () => {
@@ -430,10 +422,11 @@ const Reports = () => {
 
   // Auto-generate on mount or whenever any filter/template changes for unlocked modules
   useEffect(() => {
-    if (!selectedModule.isLocked) {
+    if (canAccessReports && !selectedModule.isLocked) {
       generate();
     }
   }, [
+    canAccessReports,
     selectedModule.id,
     selectedReportId,
     datePreset,
@@ -447,7 +440,8 @@ const Reports = () => {
     filterRole,
     filterCategory,
     filterBlock,
-    filterType
+    filterType,
+    resetTick
   ]);
 
   // Client-side Sorting & Pagination
@@ -519,46 +513,46 @@ const Reports = () => {
     const total = processedData.length;
     const insights = [];
 
+    const statuses = processedData.map(r => String(r.Status || r.Stage || r.status || r.stage || r.approvalStatus || '').toLowerCase());
+    const approvedCount = statuses.filter(s => ['approved', 'active', 'present', 'admitted', 'returned', 'resolved', 'published', 'graded', 'submitted', 'closed'].includes(s)).length;
+    const ratio = total > 0 ? Math.round((approvedCount / total) * 100) : 0;
+
     // 1. Smart Analytics
     insights.push({
       title: 'Smart Analytics',
       icon: TrendingUp,
       color: 'text-blue-600 bg-blue-50 border-blue-200',
-      desc: `Aggregated ${total} live dataset entries across ${selectedModule.name}. Active operational efficiency index stands at 94.8%.`
+      desc: `Aggregated ${total} live dataset entries across ${selectedModule.name} (${currentReportObj.name}).`
     });
 
-    // 2. Predictive Insights based on statuses
-    const statuses = processedData.map(r => String(r.status || r.stage || r.approvalStatus || '').toLowerCase());
-    const approvedCount = statuses.filter(s => ['approved', 'active', 'present', 'admitted', 'returned'].includes(s)).length;
-    const ratio = total > 0 ? Math.round((approvedCount / total) * 100) : 80;
-
+    // 2. Status Completion Summary
     insights.push({
-      title: 'Predictive Insights',
+      title: 'Completion Breakdown',
       icon: Brain,
       color: 'text-amber-600 bg-amber-50 border-amber-200',
-      desc: `Based on current intake velocity (${ratio}% positive progression), projected next 30-day cohort growth is +14.6%.`
+      desc: `${approvedCount} of ${total} record(s) (${ratio}%) are in an active, approved, or completed state.`
     });
 
     // 3. Anomaly Detection
-    const pendingOrRejected = statuses.filter(s => ['pending', 'rejected', 'overdue', 'absent', 'inactive'].includes(s)).length;
+    const pendingOrRejected = statuses.filter(s => ['pending', 'rejected', 'overdue', 'absent', 'inactive', 'open'].includes(s)).length;
     if (pendingOrRejected > 0) {
       insights.push({
-        title: 'Anomaly Detection',
+        title: 'Attention Required',
         icon: AlertTriangle,
         color: 'text-rose-600 bg-rose-50 border-rose-200',
-        desc: `Flagged ${pendingOrRejected} record(s) requiring intervention (pending verification, missing action, or threshold breach).`
+        desc: `Flagged ${pendingOrRejected} record(s) with pending, open, overdue, or inactive status.`
       });
     } else {
       insights.push({
         title: 'Anomaly Detection',
         icon: CheckCircle2,
         color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
-        desc: `Zero critical anomalies detected in the queried time window. All indicators comply with institutional standards.`
+        desc: `No pending, overdue, or rejected flags found across these ${total} records.`
       });
     }
 
     return insights;
-  }, [processedData, selectedModule.name]);
+  }, [processedData, selectedModule.name, currentReportObj.name]);
 
   // ── Highcharts Dynamic Chart Config ────────────────────────────────────────
   const chartOptions = useMemo(() => {
@@ -569,10 +563,13 @@ const Reports = () => {
     let keyCol = Object.keys(sample).find(k => k.toLowerCase().includes('status') || k.toLowerCase().includes('stage') || k.toLowerCase().includes('course') || k.toLowerCase().includes('department'));
     if (!keyCol) keyCol = Object.keys(sample)[0];
 
+    const numericCol = Object.keys(sample).find(k => ['Total Applications', 'Registered', 'Approved', 'Count'].includes(k) && typeof sample[k] === 'number');
+
     const distribution = {};
     processedData.forEach(row => {
       const val = row[keyCol] || 'Unassigned';
-      distribution[val] = (distribution[val] || 0) + 1;
+      const weight = numericCol && typeof row[numericCol] === 'number' ? row[numericCol] : 1;
+      distribution[val] = (distribution[val] || 0) + weight;
     });
 
     const seriesData = Object.entries(distribution).map(([name, y]) => ({ name, y }));
@@ -635,6 +632,20 @@ const Reports = () => {
   };
 
   const hasFilter = (fName) => currentReportObj.filters?.includes(fName);
+
+  if (!canAccessReports) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] bg-white rounded-2xl border border-gray-100 p-8 shadow-sm">
+        <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-red-500 mb-4">
+          <ShieldAlert size={32} />
+        </div>
+        <h2 className="text-xl font-bold text-gray-800">Access Denied</h2>
+        <p className="text-gray-500 mt-2 text-center max-w-md">
+          Aapke paas is page ko view karne ki permission nahi hai. Please contact admin.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5 font-['Inter'] pb-10">
@@ -768,12 +779,12 @@ const Reports = () => {
                 Core AI Reports
               </span>
               <span className="text-[9px] bg-blue-50 text-blue-700 font-bold px-1.5 py-0.5 rounded">
-                UNLOCKED
+                FREE
               </span>
             </div>
 
             <div className="space-y-1">
-              {MODULES.filter(m => !m.isLocked).map((mod) => {
+              {MODULES.filter(m => m.category !== 'Premium').map((mod) => {
                 const Icon = mod.icon;
                 const isActive = selectedModule.id === mod.id;
                 return (
@@ -802,20 +813,21 @@ const Reports = () => {
             </div>
           </div>
 
-          {/* Premium Modules Group (Locked) */}
+          {/* Premium Modules Group (Shows Golden Crown even when unlocked) */}
           <div className="border-t border-gray-100 pt-3">
             <div className="flex items-center justify-between px-2.5 py-1 mb-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 flex items-center gap-1">
-                <Lock size={11} />
+                <Crown size={11} className="text-amber-500 fill-amber-400" />
                 Premium Campus
               </span>
-              <span className="text-[9px] bg-amber-100 text-amber-900 font-black px-1.5 py-0.5 rounded border border-amber-200">
-                🔒 PAID
+              <span className="inline-flex items-center gap-1 text-[9px] bg-amber-100 text-amber-900 font-black px-1.5 py-0.5 rounded border border-amber-200">
+                <Crown size={9} className="text-amber-600 fill-amber-500" />
+                PRO
               </span>
             </div>
 
             <div className="space-y-1">
-              {MODULES.filter(m => m.isLocked).map((mod) => {
+              {MODULES.filter(m => m.category === 'Premium').map((mod) => {
                 const Icon = mod.icon;
                 const isActive = selectedModule.id === mod.id;
                 return (
@@ -823,23 +835,47 @@ const Reports = () => {
                     key={mod.id}
                     onClick={() => handleModuleChange(mod)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all text-left ${
-                      isActive 
-                        ? 'bg-amber-500/10 border border-amber-300 text-amber-900 font-semibold' 
-                        : 'text-gray-500 hover:bg-amber-50/50 hover:text-amber-800'
+                      isActive
+                        ? mod.isLocked
+                          ? 'bg-amber-500/10 border border-amber-300 text-amber-900 font-semibold'
+                          : 'bg-[#0A6C54] text-white shadow-md shadow-[#0A6C54]/20 font-semibold'
+                        : mod.isLocked
+                        ? 'text-gray-500 hover:bg-amber-50/50 hover:text-amber-800'
+                        : 'text-gray-700 hover:bg-amber-50/50'
                     }`}
                   >
-                    <div className="p-1.5 rounded-lg bg-amber-100 text-amber-700 flex-shrink-0">
+                    <div className={`p-1.5 rounded-lg flex-shrink-0 ${
+                      isActive && !mod.isLocked
+                        ? 'bg-white/20 text-white'
+                        : 'bg-amber-100 text-amber-700'
+                    }`}>
                       <Icon size={16} />
                     </div>
                     <div className="flex flex-col min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[12.5px] truncate leading-tight">{mod.name}</span>
                       </div>
-                      <span className="text-[10px] text-amber-600/80 mt-0.5 font-medium flex items-center gap-1">
-                        <Lock size={9} /> Pro Analytics Locked
+                      <span className={`text-[10px] mt-0.5 font-medium flex items-center gap-1 ${
+                        isActive && !mod.isLocked ? 'text-amber-200' : 'text-amber-600/80'
+                      }`}>
+                        {mod.isLocked ? (
+                          <><Lock size={9} /> Pro Analytics Locked</>
+                        ) : (
+                          <><Crown size={9} className="text-amber-400 fill-amber-400" /> {mod.reports.length} templates • Premium</>
+                        )}
                       </span>
                     </div>
-                    <Lock size={12} className="text-amber-500 ml-auto flex-shrink-0" />
+                    {mod.isLocked ? (
+                      <Lock size={12} className="text-amber-500 ml-auto flex-shrink-0" />
+                    ) : (
+                      <Crown
+                        size={13}
+                        className={`ml-auto flex-shrink-0 ${
+                          isActive ? 'text-amber-300 fill-amber-300' : 'text-amber-500 fill-amber-400'
+                        }`}
+                        title="Premium Module"
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -919,8 +955,14 @@ const Reports = () => {
                     {React.createElement(selectedModule.icon, { size: 22, className: selectedModule.color })}
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-[16px] font-bold text-gray-800">{selectedModule.name}</h2>
+                      {selectedModule.category === 'Premium' && (
+                        <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                          <Crown size={11} className="text-amber-500 fill-amber-400" />
+                          Premium
+                        </span>
+                      )}
                       <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold px-2 py-0.5 rounded-full flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         AI Verified
@@ -1008,6 +1050,34 @@ const Reports = () => {
                     </div>
                   )}
 
+                  {/* Custom Date Range Inputs */}
+                  {hasFilter('date') && datePreset === 'Custom' && (
+                    <>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          From Date
+                        </label>
+                        <input
+                          type="date"
+                          value={customStart}
+                          onChange={(e) => setCustomStart(e.target.value)}
+                          className="w-full p-2 border border-gray-200 rounded-lg text-[12.5px] font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#0A6C54]/20"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                          To Date
+                        </label>
+                        <input
+                          type="date"
+                          value={customEnd}
+                          onChange={(e) => setCustomEnd(e.target.value)}
+                          className="w-full p-2 border border-gray-200 rounded-lg text-[12.5px] font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#0A6C54]/20"
+                        />
+                      </div>
+                    </>
+                  )}
+
                   {/* Course Filter */}
                   {hasFilter('course') && (
                     <div>
@@ -1071,16 +1141,119 @@ const Reports = () => {
                             <option value="Inactive">Inactive</option>
                             <option value="Present">Present</option>
                             <option value="Absent">Absent</option>
+                            <option value="Late">Late</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Submitted">Submitted</option>
+                            <option value="Graded">Graded</option>
+                            <option value="Overdue">Overdue</option>
                           </>
                         )}
                         {selectedModule.id === 'hr' && (
                           <>
                             <option value="Active">Active</option>
                             <option value="Inactive">Inactive</option>
+                            <option value="On Leave">On Leave</option>
+                            <option value="Pending">Pending</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Resolved">Resolved</option>
+                            <option value="Rejected">Rejected</option>
+                            <option value="Published">Published</option>
+                            <option value="Draft">Draft</option>
+                          </>
+                        )}
+                        {selectedModule.id === 'hostel' && (
+                          <>
+                            <option value="Available">Available</option>
+                            <option value="Full">Full</option>
+                            <option value="Active">Active</option>
+                            <option value="Vacated">Vacated</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Approved">Approved</option>
+                            <option value="Rejected">Rejected</option>
                             <option value="Open">Open</option>
+                            <option value="Resolved">Resolved</option>
+                          </>
+                        )}
+                        {selectedModule.id === 'library' && (
+                          <>
+                            <option value="Issued">Issued</option>
+                            <option value="Returned">Returned</option>
+                            <option value="Overdue">Overdue</option>
+                            <option value="Available">Available</option>
+                            <option value="Pending">Pending</option>
                             <option value="Closed">Closed</option>
                           </>
                         )}
+                        {selectedModule.id === 'mess' && (
+                          <>
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="Low Stock">Low Stock</option>
+                            <option value="Healthy">Healthy</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Approved">Approved</option>
+                            <option value="Rejected">Rejected</option>
+                            <option value="Procured">Procured</option>
+                          </>
+                        )}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Year Filter */}
+                  {hasFilter('year') && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        Year
+                      </label>
+                      <select
+                        value={filterYear}
+                        onChange={(e) => setFilterYear(e.target.value)}
+                        className="w-full p-2 border border-gray-200 rounded-lg text-[12.5px] font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#0A6C54]/20"
+                      >
+                        <option value="All">All Years</option>
+                        <option value="1st Year">1st Year</option>
+                        <option value="2nd Year">2nd Year</option>
+                        <option value="3rd Year">3rd Year</option>
+                        <option value="4th Year">4th Year</option>
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Role / Designation Filter */}
+                  {hasFilter('role') && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        Designation
+                      </label>
+                      <select
+                        value={filterRole}
+                        onChange={(e) => setFilterRole(e.target.value)}
+                        className="w-full p-2 border border-gray-200 rounded-lg text-[12.5px] font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#0A6C54]/20"
+                      >
+                        <option value="All">All Designations</option>
+                        {(options.designations || []).map((d) => (
+                          <option key={d} value={d}>{d}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Category Filter */}
+                  {hasFilter('category') && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1">
+                        Category
+                      </label>
+                      <select
+                        value={filterCategory}
+                        onChange={(e) => setFilterCategory(e.target.value)}
+                        className="w-full p-2 border border-gray-200 rounded-lg text-[12.5px] font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#0A6C54]/20"
+                      >
+                        <option value="All">All Categories</option>
+                        {(options.complaintCategories || []).map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
                       </select>
                     </div>
                   )}
@@ -1167,10 +1340,18 @@ const Reports = () => {
               <div className="flex-1 overflow-auto p-4 custom-scrollbar">
                 
                 {/* Visualizer View */}
-                {activeTab === 'visualize' && chartOptions && (
-                  <div className="bg-slate-50/60 p-6 rounded-2xl border border-slate-100">
-                    <HCReact highcharts={Highcharts} options={chartOptions} />
-                  </div>
+                {activeTab === 'visualize' && (
+                  chartOptions ? (
+                    <div className="bg-slate-50/60 p-6 rounded-2xl border border-slate-100">
+                      <HCReact highcharts={Highcharts} options={chartOptions} />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                      <AlertCircle size={36} className="text-gray-300 mb-2" />
+                      <p className="font-semibold text-gray-600">No chart data available</p>
+                      <p className="text-xs text-gray-400 mt-0.5">Generate or broaden report filters to visualize distribution.</p>
+                    </div>
+                  )
                 )}
 
                 {/* Table View */}

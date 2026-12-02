@@ -65,16 +65,34 @@ const StudentDashboard = () => {
       const results = await Promise.allSettled([
         axiosInstance.get('/student-portal/profile'),
         axiosInstance.get('/student-portal/dashboard/stats'),
-        axiosInstance.get('/notices'),
+        axiosInstance.get('/notices?status=Published&limit=50'),
         axiosInstance.get('/student-portal/assignments'),
         axiosInstance.get('/student-portal/today-classes'),
+        axiosInstance.get('/student-portal/hostel'),
       ]);
 
-      if (results[0].status === 'fulfilled') setProfile(results[0].value.data);
-      if (results[1].status === 'fulfilled') setStats(results[1].value.data || {});
+      const prof = results[0].status === 'fulfilled' ? results[0].value.data : null;
+      const dashStats = results[1].status === 'fulfilled' ? (results[1].value.data || {}) : {};
+      const isHostelResident = results[5].status === 'fulfilled' && !!results[5].value.data?.allocation;
+
+      if (prof) setProfile(prof);
+      setStats(dashStats);
       if (results[2].status === 'fulfilled') {
-        const noticeData = results[2].value.data;
-        setNotices((noticeData.data || noticeData || []).slice(0, 4));
+        const rawNotices = results[2].value.data?.data || results[2].value.data || [];
+        const studentCourse = (dashStats.student?.course || prof?.course || '').toLowerCase();
+        const studentBranch = (dashStats.student?.branch || prof?.branch || '').toLowerCase();
+        const visibleNotices = rawNotices.filter(n => {
+          if (n.status && n.status !== 'Published') return false;
+          const aud = n.targetAudience || 'All Students';
+          if (aud === 'All' || aud === 'All Students') return true;
+          if (aud === 'Hostel Residents') return isHostelResident;
+          if (aud === 'Specific Course' || aud === 'Specific Department') {
+            const target = (n.department || n.course || '').toLowerCase();
+            return !target || (studentCourse && studentCourse.includes(target)) || (studentBranch && studentBranch.includes(target));
+          }
+          return false;
+        });
+        setNotices(visibleNotices.slice(0, 4));
       }
       if (results[3].status === 'fulfilled') {
         const all = results[3].value.data || [];

@@ -23,6 +23,8 @@ import Profile from './pages/Profile';
 import Notifications from './pages/Notifications';
 import Assignments from './pages/Assignments';
 import StudyMaterials from './pages/StudyMaterials';
+import PublicTeacherForm from './pages/PublicTeacherForm';
+import TeacherOnboarding from './pages/TeacherOnboarding';
 
 // Admissions Pages
 import AdmissionsDashboard from './pages/admissions/Dashboard';
@@ -53,6 +55,7 @@ import HostelWardenComplaints from './pages/hostel-warden/Complaints';
 import HostelWardenIncidents from './pages/hostel-warden/Incidents';
 import HostelWardenInventory from './pages/hostel-warden/Inventory';
 import HostelWardenNotices from './pages/hostel-warden/Notices';
+import HostelWardenAttendance from './pages/hostel-warden/Attendance';
 import HostelWardenReports from './pages/hostel-warden/Reports';
 
 // Mess Manager Pages
@@ -172,6 +175,7 @@ function App() {
         
         {/* Public Routes */}
         <Route path="/public/admission/:collegeId" element={<PublicAdmissionForm />} />
+        <Route path="/public/teacher/:collegeId" element={<PublicTeacherForm />} />
 
         {/* Protected Routes - inside Layout */}
         <Route path="/*" element={
@@ -187,6 +191,7 @@ function App() {
                 <Route path="/students" element={<Students />} />
                 <Route path="/academics" element={<Academics />} />
                 <Route path="/teachers" element={<Teachers />} />
+                <Route path="/teachers/onboarding" element={<TeacherOnboarding />} />
                 <Route path="/hod" element={<Hods />} />
                 <Route path="/roles" element={<Roles />} />
                 <Route path="/employees" element={<Employees />} />
@@ -229,6 +234,7 @@ function App() {
                 <Route path="/hostel-warden/incidents" element={<PremiumGuard moduleKey="hostel" moduleName="Discipline & Incident Tracking"><HostelWardenIncidents /></PremiumGuard>} />
                 <Route path="/hostel-warden/inventory" element={<PremiumGuard moduleKey="hostel" moduleName="Hostel Assets & Inventory"><HostelWardenInventory /></PremiumGuard>} />
                 <Route path="/hostel-warden/notices" element={<PremiumGuard moduleKey="hostel" moduleName="Hostel Notice Board"><HostelWardenNotices /></PremiumGuard>} />
+                <Route path="/hostel-warden/attendance" element={<PremiumGuard moduleKey="hostel" moduleName="Hostel Night Attendance"><HostelWardenAttendance /></PremiumGuard>} />
                 <Route path="/hostel-warden/reports" element={<PremiumGuard moduleKey="hostel" moduleName="Hostel Analytics Reports"><HostelWardenReports /></PremiumGuard>} />
 
                 {/* Mess Pages */}

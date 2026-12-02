@@ -30,9 +30,28 @@ const StudentNotices = () => {
   const fetchNotices = async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get('/notices?status=Published&limit=50');
-      const data = res.data.data || res.data;
-      setNotices(data);
+      const [noticesRes, hostelRes, dashRes] = await Promise.all([
+        axiosInstance.get('/notices?status=Published&limit=100'),
+        axiosInstance.get('/student-portal/hostel').catch(() => ({ data: {} })),
+        axiosInstance.get('/student-portal/dashboard/stats').catch(() => ({ data: {} }))
+      ]);
+      const data = noticesRes.data.data || noticesRes.data || [];
+      const isHostelResident = !!hostelRes.data?.allocation;
+      const profile = dashRes.data?.student || {};
+      const studentCourse = (profile.course || '').toLowerCase();
+      const studentBranch = (profile.branch || '').toLowerCase();
+
+      const visible = data.filter(n => {
+        const aud = n.targetAudience || 'All Students';
+        if (aud === 'All' || aud === 'All Students') return true;
+        if (aud === 'Hostel Residents') return isHostelResident;
+        if (aud === 'Specific Course' || aud === 'Specific Department') {
+          const target = (n.department || n.course || '').toLowerCase();
+          return !target || (studentCourse && studentCourse.includes(target)) || (studentBranch && studentBranch.includes(target));
+        }
+        return false;
+      });
+      setNotices(visible);
     } catch (error) {
       toast.error('Failed to fetch notices');
     } finally {

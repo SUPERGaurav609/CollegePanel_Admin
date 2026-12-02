@@ -1,8 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
+import { checkPermission } from '../utils/checkPermission';
+import AccessDenied from '../components/AccessDenied';
 
 const Library = () => {
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalBooks: 0,
     issuedBooks: 0,
@@ -12,10 +16,15 @@ const Library = () => {
   const [recentIssues, setRecentIssues] = useState([]);
   const [overdueTransactions, setOverdueTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const canView = checkPermission('View Books');
 
   useEffect(() => {
-    fetchLibraryData();
-  }, []);
+    if (canView) fetchLibraryData();
+  }, [canView]);
+
+  if (!canView) {
+    return <AccessDenied />;
+  }
 
   const fetchLibraryData = async () => {
     try {
@@ -34,7 +43,11 @@ const Library = () => {
       });
 
       const transactions = transactionsRes.data || [];
-      const overdueList = transactions.filter(t => t.status === 'Overdue');
+      const now = new Date();
+      const overdueList = transactions.filter(t =>
+        t.status === 'Overdue' ||
+        ((t.status === 'Issued' || t.status === 'Renewed') && t.dueDate && new Date(t.dueDate) < now)
+      );
       const recentList = [...transactions]
         .sort((a, b) => new Date(b.createdAt || b.issueDate) - new Date(a.createdAt || a.issueDate))
         .slice(0, 5);
@@ -103,7 +116,7 @@ const Library = () => {
             </div>
 
             <div className="mt-6 flex justify-end">
-              <button className="text-[13px] font-semibold text-primary hover:text-primary-hover transition-colors">
+              <button onClick={() => navigate('/library/books')} className="text-[13px] font-semibold text-primary hover:text-primary-hover transition-colors">
                 View All
               </button>
             </div>
@@ -134,7 +147,7 @@ const Library = () => {
             </div>
 
             <div className="mt-6 flex justify-end">
-              <button className="text-[13px] font-semibold text-primary hover:text-primary-hover transition-colors">
+              <button onClick={() => navigate('/library/issue-return')} className="text-[13px] font-semibold text-primary hover:text-primary-hover transition-colors">
                 View All
               </button>
             </div>

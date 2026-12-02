@@ -15,9 +15,7 @@ const resolveImageUrl = (url) => {
 };
 
 const Employees = () => {
-  if (!checkPermission('View Employees') && !checkPermission('Manage Employees')) {
-    return <AccessDenied />;
-  }
+  const canViewEmployees = checkPermission('View Employees') || checkPermission('Manage Employees');
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -48,6 +46,7 @@ const Employees = () => {
   });
 
   useEffect(() => {
+    if (!canViewEmployees) return;
     fetchEmployees();
     fetchFilterOptions();
   }, [filters, pagination.page]);
@@ -111,7 +110,20 @@ const Employees = () => {
   const handleEditClick = (employee) => {
     setIsEditing(true);
     setSelectedEmployee(employee);
-    setFormData(employee);
+    setFormData({
+      _id: employee._id,
+      name: employee.name || '',
+      email: employee.email || '',
+      mobile: employee.mobile || '',
+      role: employee.role || '',
+      department: employee.department || '',
+      dateOfJoining: employee.dateOfJoining || '',
+      dateOfBirth: employee.dateOfBirth || '',
+      gender: employee.gender || '',
+      address: employee.address || '',
+      status: employee.status || 'Active',
+      profilePhoto: null
+    });
     setShowModal(true);
   };
 
@@ -129,11 +141,15 @@ const Employees = () => {
     e.preventDefault();
     try {
       const submitData = new FormData();
+      const excluded = new Set(['_id', '__v', 'createdAt', 'updatedAt', 'fcmTokens', 'collegeId', 'password', 'username', 'empId', 'profilePhoto']);
       Object.keys(formData).forEach(key => {
-        if (formData[key] !== null && formData[key] !== undefined) {
+        if (!excluded.has(key) && formData[key] !== null && formData[key] !== undefined) {
           submitData.append(key, formData[key]);
         }
       });
+      if (formData.profilePhoto instanceof File) {
+        submitData.append('profilePhoto', formData.profilePhoto);
+      }
       
       const config = {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -214,6 +230,10 @@ const Employees = () => {
     }
     return [1, '...', page - 1, page, page + 1, '...', pages];
   };
+
+  if (!canViewEmployees) {
+    return <AccessDenied />;
+  }
 
   return (
     <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 flex flex-col h-full font-['Inter']">

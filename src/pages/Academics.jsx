@@ -158,10 +158,10 @@ const Academics = () => {
           key: 'hod', 
           label: 'HOD Name', 
           type: 'select', 
-          required: true,
+          required: false,
           options: hods.map(h => ({ value: h.name, label: h.name }))
         },
-        { key: 'duration', label: 'Duration (Years)', type: 'number', required: true },
+        { key: 'duration', label: 'Duration', type: 'text', required: true },
         { key: 'totalSemesters', label: 'Total Semesters', type: 'number', required: true },
         { 
           key: 'status', 
@@ -381,10 +381,22 @@ const Academics = () => {
     }
   };
 
+  const singularNames = {
+    Courses: 'Course',
+    Branches: 'Branch',
+    Semesters: 'Semester',
+    Sections: 'Section',
+    Subjects: 'Subject',
+    Designations: 'Designation',
+    'Subject Allocations': 'Subject Allocation'
+  };
+  const singularName = singularNames[activeMenu] || activeMenu.replace(/s$/, '');
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await axiosInstance.get(endpoints[activeMenu]);
+      const url = activeMenu === 'Designations' ? '/designations?limit=1000' : endpoints[activeMenu];
+      const res = await axiosInstance.get(url);
       
       console.log(`Fetching ${activeMenu}:`, res.data); // Debug log
       
@@ -420,7 +432,10 @@ const Academics = () => {
   const handleEditClick = (item) => {
     setIsEditing(true);
     setSelectedItem(item);
-    setFormData(item);
+    setFormData({
+      ...item,
+      startDate: item.startDate ? String(item.startDate).slice(0, 10) : ''
+    });
     setShowModal(true);
   };
 
@@ -434,10 +449,10 @@ const Academics = () => {
     try {
       if (isEditing) {
         await axiosInstance.put(`${endpoints[activeMenu]}/${selectedItem._id}`, formData);
-        toast.success(`${activeMenu.slice(0, -1)} updated successfully`);
+        toast.success(`${singularName} updated successfully`);
       } else {
         const response = await axiosInstance.post(endpoints[activeMenu], formData);
-        toast.success(response.data?.message || `${activeMenu.slice(0, -1)} created successfully`);
+        toast.success(response.data?.message || `${singularName} created successfully`);
       }
       // Close modal and reset form
       setShowModal(false);
@@ -457,7 +472,7 @@ const Academics = () => {
   const handleDeleteConfirm = async () => {
     try {
       await axiosInstance.delete(`${endpoints[activeMenu]}/${selectedItem._id}`);
-      toast.success(`${activeMenu.slice(0, -1)} deleted successfully`);
+      toast.success(`${singularName} deleted successfully`);
       setShowDeleteModal(false);
       fetchData();
     } catch (error) {
@@ -466,7 +481,17 @@ const Academics = () => {
   };
 
   const handleInputChange = (field, value) => {
-    setFormData({ ...formData, [field]: value });
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === 'department') {
+        next.courseName = '';
+        next.course = '';
+        next.subject = '';
+      } else if (field === 'courseName' || field === 'course') {
+        next.subject = '';
+      }
+      return next;
+    });
   };
 
   const getStatusColor = (status) => {
@@ -480,7 +505,9 @@ const Academics = () => {
   };
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-IN');
+    if (!dateString) return '-';
+    const d = new Date(dateString);
+    return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('en-IN');
   };
 
   return (
@@ -515,7 +542,7 @@ const Academics = () => {
               className="bg-primary hover:bg-primary-hover text-white px-3 md:px-4 py-2 md:py-2.5 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 transition-colors shadow-sm font-['Inter'] flex-shrink-0"
             >
               <Plus size={16} strokeWidth={2.5} />
-              <span className="hidden sm:inline">Add {activeMenu.slice(0, -1)}</span>
+              <span className="hidden sm:inline">Add {singularName}</span>
               <span className="sm:hidden">Add</span>
             </button>
           )}
@@ -598,7 +625,7 @@ const Academics = () => {
       {/* Add/Edit Modal */}
       {showModal && (
         <AcademicsModal
-          title={isEditing ? `Edit ${activeMenu.slice(0, -1)}` : `Add New ${activeMenu.slice(0, -1)}`}
+          title={isEditing ? `Edit ${singularName}` : `Add New ${singularName}`}
           fields={formFields}
           formData={formData}
           onInputChange={handleInputChange}
@@ -610,8 +637,8 @@ const Academics = () => {
       {/* Delete Confirmation Modal */}
       {showDeleteModal && selectedItem && (
         <DeleteConfirmationModal
-          title={`Delete ${activeMenu.slice(0, -1)}`}
-          message={`Are you sure you want to delete ${selectedItem.name || selectedItem.code || selectedItem.id}?`}
+          title={`Delete ${singularName}`}
+          message={`Are you sure you want to delete ${selectedItem.name || selectedItem.code || selectedItem.subjectName || (selectedItem.semesterNumber ? `Semester ${selectedItem.semesterNumber}` : 'this item')}?`}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setShowDeleteModal(false)}
         />

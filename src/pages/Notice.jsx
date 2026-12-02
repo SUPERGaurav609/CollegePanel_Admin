@@ -18,9 +18,7 @@ const resolveFileUrl = (url) => {
 };
 
 const Notice = () => {
-  if (!checkPermission('View Notices') && !checkPermission('Manage Notices')) {
-    return <AccessDenied />;
-  }
+  const canViewNoticesPage = checkPermission('View Notices') || checkPermission('Manage Notices');
   const canManageNotices = checkPermission('Manage Notices');
 
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
@@ -63,10 +61,12 @@ const Notice = () => {
   const uniqueCourses = Array.from(new Set((courses || []).map(c => c.name?.trim()).filter(Boolean)));
 
   useEffect(() => {
+    if (!canViewNoticesPage) return;
     fetchNotices();
   }, [pagination.page, filterAudience, filterStatus]);
 
   useEffect(() => {
+    if (!canViewNoticesPage) return;
     const fetchOptions = async () => {
       try {
         const [depRes, courRes, roleRes] = await Promise.all([
@@ -85,11 +85,13 @@ const Notice = () => {
   }, []);
 
   useEffect(() => {
+    if (!canViewNoticesPage) return;
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     searchTimeout.current = setTimeout(() => {
       setPagination(prev => ({ ...prev, page: 1 }));
       fetchNotices();
     }, 400);
+    return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
   }, [searchQuery]);
 
   const fetchNotices = async () => {
@@ -270,6 +272,10 @@ const Notice = () => {
     return [1, '...', pagination.page - 1, pagination.page, pagination.page + 1, '...', totalPages];
   };
 
+  if (!canViewNoticesPage) {
+    return <AccessDenied />;
+  }
+
   return (
     <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 flex flex-col h-full font-['Inter']">
 
@@ -302,6 +308,7 @@ const Notice = () => {
             <option value="All Students">All Students</option>
             <option value="All Staff">All Staff</option>
             <option value="All Parents">All Parents</option>
+            <option value="Hostel Residents">Hostel Residents</option>
             <option value="Specific Department">Specific Department</option>
             <option value="Specific Course">Specific Course</option>
           </select>
@@ -348,7 +355,7 @@ const Notice = () => {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="5" className="py-8"><SkeletonLoader type="table" rows={3} cols={5} /></td></tr>
+              <tr><td colSpan="6" className="py-8"><SkeletonLoader type="table" rows={3} cols={6} /></td></tr>
             ) : notices.length > 0 ? notices.map((notice) => (
               <tr key={notice._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                 <td className="py-4 px-6 text-[13px] font-medium text-sidebar">{notice.title}</td>
@@ -399,8 +406,8 @@ const Notice = () => {
               </tr>
             )) : (
               <tr>
-                <td colSpan="5" className="py-8 text-center text-gray-500">
-                  {loading ? <SkeletonLoader type="table" rows={3} cols={5} /> : 'No notices found'}
+                <td colSpan="6" className="py-8 text-center text-gray-500">
+                  {loading ? <SkeletonLoader type="table" rows={3} cols={6} /> : 'No notices found'}
                 </td>
               </tr>
             )}
@@ -469,6 +476,7 @@ const Notice = () => {
                       <option value="All Students">All Students</option>
                       <option value="All Staff">All Staff</option>
                       <option value="All Parents">All Parents</option>
+                      <option value="Hostel Residents">Hostel Residents</option>
                       <option value="Specific Department">Specific Department</option>
                       <option value="Specific Course">Specific Course</option>
                     </select>
@@ -497,6 +505,7 @@ const Notice = () => {
                       <option value="All Students">All Students</option>
                       <option value="All Staff">All Staff</option>
                       <option value="All Parents">All Parents</option>
+                      <option value="Hostel Residents">Hostel Residents</option>
                       <option value="Specific Department">Specific Department</option>
                       <option value="Specific Course">Specific Course</option>
                     </select>
@@ -524,6 +533,7 @@ const Notice = () => {
                     <option value="All Students">All Students</option>
                     <option value="All Staff">All Staff</option>
                     <option value="All Parents">All Parents</option>
+                    <option value="Hostel Residents">Hostel Residents</option>
                     <option value="Specific Department">Specific Department</option>
                     <option value="Specific Course">Specific Course</option>
                   </select>
@@ -662,6 +672,7 @@ const Notice = () => {
                       <option value="All Students">All Students</option>
                       <option value="All Staff">All Staff</option>
                       <option value="All Parents">All Parents</option>
+                      <option value="Hostel Residents">Hostel Residents</option>
                       <option value="Specific Department">Specific Department</option>
                       <option value="Specific Course">Specific Course</option>
                     </select>
@@ -690,6 +701,7 @@ const Notice = () => {
                       <option value="All Students">All Students</option>
                       <option value="All Staff">All Staff</option>
                       <option value="All Parents">All Parents</option>
+                      <option value="Hostel Residents">Hostel Residents</option>
                       <option value="Specific Department">Specific Department</option>
                       <option value="Specific Course">Specific Course</option>
                     </select>
@@ -717,6 +729,7 @@ const Notice = () => {
                     <option value="All Students">All Students</option>
                     <option value="All Staff">All Staff</option>
                     <option value="All Parents">All Parents</option>
+                    <option value="Hostel Residents">Hostel Residents</option>
                     <option value="Specific Department">Specific Department</option>
                     <option value="Specific Course">Specific Course</option>
                   </select>

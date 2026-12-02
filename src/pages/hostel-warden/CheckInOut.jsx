@@ -8,9 +8,6 @@ import AccessDenied from '../../components/AccessDenied';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
 const CheckInOut = () => {
-  if (!checkPermission('View Hostels') && !checkPermission('Manage Allocations')) {
-    return <AccessDenied />;
-  }
   const [activeTab, setActiveTab] = useState('CheckIn');
 
   // Search panel state
@@ -36,21 +33,25 @@ const CheckInOut = () => {
   const [logs, setLogs] = useState([]);
   const [logsLoading, setLogsLoading] = useState(true);
   const [logFilter, setLogFilter] = useState('All');
+  const canAccess = checkPermission('View Hostels') || checkPermission('Manage Allocations') || checkPermission('Log Check In') || checkPermission('Log Check Out');
 
   useEffect(() => {
-    fetchAllocations();
-    fetchLogs();
-  }, []);
+    if (canAccess) fetchAllocations();
+  }, [canAccess]);
 
   useEffect(() => {
-    fetchLogs();
-  }, [logFilter]);
+    if (canAccess) fetchLogs();
+  }, [logFilter, canAccess]);
+
+  if (!canAccess) {
+    return <AccessDenied />;
+  }
 
   const fetchAllocations = async () => {
     try {
       const [allocRes, studentsRes] = await Promise.all([
         axiosInstance.get('/hostel/allocations'),
-        axiosInstance.get('/students')
+        axiosInstance.get('/students?limit=1000')
       ]);
       setAllocations(allocRes.data || []);
       setAllStudents(studentsRes.data.data || studentsRes.data || []);
@@ -413,7 +414,9 @@ const CheckInOut = () => {
                       <td className="py-3 px-6 text-[12px] text-gray-500">
                         {log.dateTime ? new Date(log.dateTime).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}
                       </td>
-                      <td className="py-3 px-6 text-[12px] text-gray-500 max-w-[200px] truncate">{log.remarks || log.reason || '—'}</td>
+                      <td className="py-3 px-6 text-[12px] text-gray-500 max-w-[220px] truncate" title={[log.remarks, log.reason].filter(Boolean).join(' • ') || ''}>
+                        {[log.remarks, log.reason].filter(Boolean).join(' • ') || '—'}
+                      </td>
                     </tr>
                   ))}
                   {logs.length === 0 && (

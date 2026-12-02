@@ -10,9 +10,7 @@ import { checkPermission } from '../utils/checkPermission';
 import AccessDenied from '../components/AccessDenied';
 
 const Assignments = () => {
-  if (!checkPermission('View Courses') && !checkPermission('Submit Course Assignments')) {
-    return <AccessDenied />;
-  }
+  const canAccessAssignments = checkPermission('View Courses') || checkPermission('Submit Course Assignments');
   const [activeTab, setActiveTab] = useState('Pending');
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +71,7 @@ const Assignments = () => {
   ];
 
   useEffect(() => {
+    if (!canAccessAssignments) return;
     fetchBranches();
     fetchSubjects();
     fetchTeachers();
@@ -82,8 +81,14 @@ const Assignments = () => {
   }, []);
 
   useEffect(() => {
+    if (!canAccessAssignments) return;
     fetchAssignments();
   }, [activeTab, filters, pagination.page]);
+
+  useEffect(() => {
+    if (!canAccessAssignments) return;
+    fetchTabCounts();
+  }, [filters.branch, filters.subject]);
 
   const fetchBranches = async () => {
     try {
@@ -114,7 +119,12 @@ const Assignments = () => {
 
   const fetchTabCounts = async () => {
     try {
-      const res = await axiosInstance.get('/assignments/stats');
+      const res = await axiosInstance.get('/assignments/stats', {
+        params: {
+          branch: filters.branch,
+          subject: filters.subject
+        }
+      });
       const data = res.data.data;
       setTabCounts({
         Pending: data.pending || 0,
@@ -293,17 +303,15 @@ const Assignments = () => {
       const payload = {
         ...formData,
         course: formData.branch,
-        department: formData.branch,
-        assignedDate: new Date().toISOString().split('T')[0],
-        totalStudents: 0,
-        submittedCount: 0,
-        status: 'Pending'
+        department: formData.branch
       };
       if (editId) {
         await axiosInstance.put(`/assignments/${editId}`, payload);
         toast.success('Assignment updated successfully');
         setShowEditModal(false);
       } else {
+        payload.assignedDate = new Date().toISOString().split('T')[0];
+        payload.status = 'Pending';
         await axiosInstance.post('/assignments', payload);
         toast.success('Assignment created successfully');
         setShowAddModal(false);
@@ -366,6 +374,8 @@ const Assignments = () => {
       });
       toast.success('Grade saved successfully');
       fetchSubmissions(selectedAssignment._id);
+      fetchAssignments();
+      fetchTabCounts();
     } catch (error) {
       toast.error('Failed to save grade');
     }
@@ -415,6 +425,10 @@ const Assignments = () => {
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const userRole = adminInfo.role || 'college_admin';
   const canEdit = userRole === 'college_admin' || userRole === 'Teacher' || userRole === 'Principal' || userRole === 'HOD';
+
+  if (!canAccessAssignments) {
+    return <AccessDenied />;
+  }
 
   return (
     <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 flex flex-col h-full font-['Inter']">
@@ -480,8 +494,8 @@ const Assignments = () => {
             className="appearance-none bg-[#F9FAFB] border border-gray-200 text-gray-700 py-2.5 pl-4 pr-10 rounded-lg text-[13px] font-medium focus:outline-none cursor-pointer"
           >
             <option>All Subjects</option>
-            {subjects.map((subj) => (
-              <option key={subj._id} value={subj.name}>{subj.name}</option>
+            {Array.from(new Set(subjects.map(s => s.name?.trim()).filter(Boolean))).map((name) => (
+              <option key={name} value={name}>{name}</option>
             ))}
           </select>
           <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
@@ -529,7 +543,7 @@ const Assignments = () => {
                         <span className="text-[11px] text-gray-500">{assignment.teacherName}</span>
                         {assignment.fileUrl && (
                           <a 
-                            href={assignment.fileUrl} 
+                            href={resolveFileUrl(assignment.fileUrl)} 
                             target="_blank" 
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline bg-green-50 px-1.5 py-0.5 rounded border border-green-100"
@@ -807,7 +821,7 @@ const Assignments = () => {
                       <div className="truncate">
                         <p className="text-[13px] font-bold text-gray-800 truncate">{formData.fileName || 'Attached PDF Document'}</p>
                         <a 
-                          href={formData.fileUrl} 
+                          href={resolveFileUrl(formData.fileUrl)} 
                           target="_blank" 
                           rel="noopener noreferrer" 
                           className="text-[11px] text-primary hover:underline font-semibold inline-flex items-center gap-1"
@@ -840,7 +854,7 @@ const Assignments = () => {
                       <p className="text-[13px] font-bold text-gray-700">
                         {fileUploading ? 'Uploading PDF Document...' : 'Click or drag PDF file here'}
                       </p>
-                      <p className="text-[11px] text-gray-400 mt-0.5 font-medium">Accepts PDF files only (Up to 10MB)</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5 font-medium">Accepts PDF files only (Max 5MB)</p>
                     </div>
                   </div>
                 )}
@@ -1026,7 +1040,7 @@ const Assignments = () => {
                       <div className="truncate">
                         <p className="text-[13px] font-bold text-gray-800 truncate">{formData.fileName || 'Attached PDF Document'}</p>
                         <a 
-                          href={formData.fileUrl} 
+                          href={resolveFileUrl(formData.fileUrl)} 
                           target="_blank" 
                           rel="noopener noreferrer" 
                           className="text-[11px] text-primary hover:underline font-semibold inline-flex items-center gap-1"
@@ -1059,7 +1073,7 @@ const Assignments = () => {
                       <p className="text-[13px] font-bold text-gray-700">
                         {fileUploading ? 'Uploading PDF Document...' : 'Click or drag PDF file here'}
                       </p>
-                      <p className="text-[11px] text-gray-400 mt-0.5 font-medium">Accepts PDF files only (Up to 10MB)</p>
+                      <p className="text-[11px] text-gray-400 mt-0.5 font-medium">Accepts PDF files only (Max 5MB)</p>
                     </div>
                   </div>
                 )}
