@@ -3,7 +3,7 @@ import { Search, Download, Plus, ArrowRight, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const initialTickets = [
-  { id: 1, ticketNo: 'HELP-701', studentName: 'Jayesh Soni', type: 'Bonafide Certificate', targetDept: 'Admissions Office', status: 'Pending Forward' },
+  { id: 1, ticketNo: 'HELP-701', studentName: 'Jayesh Soni', type: 'Bonafide Certificate', targetDept: 'Enrollment Office', status: 'Pending Forward' },
   { id: 2, ticketNo: 'HELP-702', studentName: 'Neha Verma', type: 'Duplicate ID Card', targetDept: 'Security/Office', status: 'Dispatched to Department' },
 ];
 
@@ -14,7 +14,7 @@ const HelpDesk = () => {
   const [newTicket, setNewTicket] = useState({
     studentName: '',
     type: 'Bonafide Certificate',
-    targetDept: 'Admissions Office',
+    targetDept: 'Enrollment Office',
   });
 
   const filtered = tickets.filter(t => {
@@ -38,7 +38,7 @@ const HelpDesk = () => {
     setNewTicket({
       studentName: '',
       type: 'Bonafide Certificate',
-      targetDept: 'Admissions Office',
+      targetDept: 'Enrollment Office',
     });
   };
 
@@ -162,7 +162,7 @@ const HelpDesk = () => {
                     onChange={(e) => setNewTicket({...newTicket, targetDept: e.target.value})}
                     className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px]"
                   >
-                    <option value="Admissions Office">Admissions Office</option>
+                    <option value="Enrollment Office">Enrollment Office</option>
                     <option value="Academic Cell">Academic Cell</option>
                     <option value="Administration Desk">Administration Desk</option>
                   </select>

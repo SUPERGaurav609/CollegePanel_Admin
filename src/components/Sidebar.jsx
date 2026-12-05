@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import axios from 'axios';
+import axiosInstance from '../utils/axiosInstance';
 import { 
   LayoutDashboard, UserPlus, Users, GraduationCap, 
   UserSquare2, UsersRound, Settings, 
@@ -32,19 +32,40 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
   const [unreadMaterials, setUnreadMaterials] = useState(0);
   const [openMenus, setOpenMenus] = useState({});
 
+  const latestCountsRef = useRef({ notices: 0, assignments: 0, materials: 0 });
+  const pathnameRef = useRef(location.pathname);
+
+  useEffect(() => {
+    pathnameRef.current = location.pathname;
+    const { notices, assignments, materials } = latestCountsRef.current;
+
+    if (location.pathname === '/student/notices' || location.pathname === '/student-portal/notices') {
+      localStorage.setItem('last_seen_notices_count', notices.toString());
+      setUnreadNotices(0);
+    }
+    if (location.pathname === '/student/assignments' || location.pathname === '/student-portal/assignments') {
+      localStorage.setItem('last_seen_assignments_count', assignments.toString());
+      setUnreadAssignments(0);
+    }
+    if (location.pathname === '/student/materials' || location.pathname === '/student-portal/materials') {
+      localStorage.setItem('last_seen_materials_count', materials.toString());
+      setUnreadMaterials(0);
+    }
+  }, [location.pathname]);
+
   useEffect(() => {
     const info = JSON.parse(localStorage.getItem('admin_info') || '{}');
     const roleLower = (info.role || 'college_admin').toLowerCase();
-    const isPortalUser = roleLower === 'student' || roleLower === 'teacher' || roleLower === 'teacher role';
+    const isStudent = roleLower === 'student';
+    const isTeacher = roleLower === 'teacher' || roleLower === 'teacher role';
+    const isPortalUser = isStudent || isTeacher;
+    const isSpecializedStaff = roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess' || roleLower === 'hostel' || roleLower.includes('warden');
 
     const fetchPendingAdmissions = async () => {
-      if (isPortalUser || roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess' || roleLower === 'hostel' || roleLower.includes('warden')) return;
+      if (isPortalUser || isSpecializedStaff) return;
       try {
-        const token = localStorage.getItem('admin_token');
-        if (!token) return;
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions/dashboard-stats`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        if (!localStorage.getItem('admin_token')) return;
+        const res = await axiosInstance.get('/admissions/dashboard-stats');
         setPendingAdmissionsCount(res.data.stats?.pendingApplications || 0);
       } catch (error) {
         console.error('Error fetching pending applications count:', error);
@@ -52,13 +73,11 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     };
 
     const fetchPendingTeachers = async () => {
-      if (isPortalUser || roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess' || roleLower === 'hostel' || roleLower.includes('warden')) return;
+      if (isPortalUser || isSpecializedStaff) return;
       try {
-        const token = localStorage.getItem('admin_token');
-        if (!token) return;
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/teachers/applications`, {
-          params: { status: 'Pending' },
-          headers: { Authorization: `Bearer ${token}` }
+        if (!localStorage.getItem('admin_token')) return;
+        const res = await axiosInstance.get('/teachers/applications', {
+          params: { status: 'Pending' }
         });
         setPendingTeachersCount(res.data?.stats?.pending || 0);
       } catch (error) {
@@ -69,11 +88,8 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     const fetchPendingHostelLeaves = async () => {
       if (isPortalUser || roleLower === 'librarian' || roleLower === 'mess manager' || roleLower === 'mess') return;
       try {
-        const token = localStorage.getItem('admin_token');
-        if (!token) return;
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/hostel/leaves/pending-count`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        if (!localStorage.getItem('admin_token')) return;
+        const res = await axiosInstance.get('/hostel/leaves/pending-count');
         setPendingHostelLeavesCount(res.data?.count || 0);
       } catch (error) {
         // Silently catch if not authorized or not a hostel role
@@ -81,16 +97,17 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     };
 
     const fetchNoticesCount = async () => {
+      // Unread notices badge is only displayed in the Student portal sidebar
+      if (!isStudent) return;
       try {
-        const token = localStorage.getItem('admin_token');
-        if (!token) return;
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/notices/stats`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        if (!localStorage.getItem('admin_token')) return;
+        const res = await axiosInstance.get('/notices/stats');
         const publishedCount = res.data.data?.published || 0;
+        latestCountsRef.current.notices = publishedCount;
         const lastSeen = parseInt(localStorage.getItem('last_seen_notices_count') || '0', 10);
-        
-        if (location.pathname === '/student/notices' || location.pathname === '/student-portal/notices') {
+        const curPath = pathnameRef.current;
+
+        if (curPath === '/student/notices' || curPath === '/student-portal/notices') {
           localStorage.setItem('last_seen_notices_count', publishedCount.toString());
           setUnreadNotices(0);
         } else if (publishedCount > lastSeen) {
@@ -102,29 +119,25 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         console.error('Error fetching notices count:', error);
       }
     };
-    
+
     const fetchStudentStats = async () => {
+      if (!isStudent) return;
       try {
-        const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
-        if (adminInfo.role !== 'Student') return;
-        
-        const token = localStorage.getItem('admin_token');
-        if (!token) return;
+        if (!localStorage.getItem('admin_token')) return;
 
         const [statsRes, matRes] = await Promise.allSettled([
-          axios.get(`${import.meta.env.VITE_API_URL}/student-portal/dashboard/stats`, {
-            headers: { Authorization: `Bearer ${token}` }
-          }),
-          axios.get(`${import.meta.env.VITE_API_URL}/student-portal/study-materials`, {
-            headers: { Authorization: `Bearer ${token}` }
-          })
+          axiosInstance.get('/student-portal/dashboard/stats'),
+          axiosInstance.get('/student-portal/study-materials')
         ]);
+
+        const curPath = pathnameRef.current;
 
         if (statsRes.status === 'fulfilled') {
           const totalAssignments = statsRes.value.data?.totalAssignments || 0;
+          latestCountsRef.current.assignments = totalAssignments;
           const lastSeen = parseInt(localStorage.getItem('last_seen_assignments_count') || '0', 10);
-          
-          if (location.pathname === '/student/assignments' || location.pathname === '/student-portal/assignments') {
+
+          if (curPath === '/student/assignments' || curPath === '/student-portal/assignments') {
             localStorage.setItem('last_seen_assignments_count', totalAssignments.toString());
             setUnreadAssignments(0);
           } else if (totalAssignments > lastSeen) {
@@ -137,9 +150,10 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         if (matRes.status === 'fulfilled') {
           const materialsList = Array.isArray(matRes.value.data) ? matRes.value.data : [];
           const totalMaterials = materialsList.length;
+          latestCountsRef.current.materials = totalMaterials;
           const lastSeenMat = parseInt(localStorage.getItem('last_seen_materials_count') || '0', 10);
 
-          if (location.pathname === '/student/materials' || location.pathname === '/student-portal/materials') {
+          if (curPath === '/student/materials' || curPath === '/student-portal/materials') {
             localStorage.setItem('last_seen_materials_count', totalMaterials.toString());
             setUnreadMaterials(0);
           } else if (totalMaterials > lastSeenMat) {
@@ -152,7 +166,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         console.error('Error fetching student stats:', error);
       }
     };
-    
+
     fetchPendingAdmissions();
     fetchPendingTeachers();
     fetchPendingHostelLeaves();
@@ -174,15 +188,17 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     window.addEventListener('student_content_updated', handleStudentUpdate);
     window.addEventListener('live-notification', handleStudentUpdate);
     window.addEventListener('live-notification', handleTeacherUpdate);
-    
+
+    // Gentle 60s visible-tab fallback sync instead of 4s polling storm
     const intervalId = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
       fetchPendingAdmissions();
       fetchPendingTeachers();
       fetchPendingHostelLeaves();
       fetchNoticesCount();
       fetchStudentStats();
-    }, 4000);
-    
+    }, 60000);
+
     return () => {
       clearInterval(intervalId);
       window.removeEventListener('hostel_leave_updated', handleLeaveUpdate);
@@ -195,7 +211,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
       window.removeEventListener('live-notification', handleStudentUpdate);
       window.removeEventListener('live-notification', handleTeacherUpdate);
     };
-  }, [location.pathname, location.search]);
+  }, []);
 
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const userRole = adminInfo.role || 'college_admin';
@@ -208,7 +224,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     '/teachers?tab=requests': ['View Teachers', 'Add Teacher', 'Edit Teacher'],
     '/teachers/onboarding': ['View Teachers', 'Add Teacher', 'Edit Teacher'],
     '/hod': ['View Departments', 'Manage Departments'],
-    '/academics': ['View Courses', 'Manage Courses', 'View Departments', 'View Subjects', 'View Sections', 'View Study Materials'],
+    '/academics': ['View Courses', 'Manage Courses', 'View Departments', 'View Sessions', 'View Subjects', 'View Study Materials'],
     '/assignments': ['View Assignments', 'Create Assignment', 'Edit Assignment', 'Delete Assignment', 'Evaluate Assignment'],
     '/study-materials': ['View Assignments', 'Create Assignment', 'Edit Assignment', 'Delete Assignment'],
     '/internal-marks': ['Enter Marks', 'View Results'],
@@ -221,6 +237,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     '/library/issue-return': ['Issue Book', 'Return Book'],
     '/library/fines': ['Issue Book', 'Return Book', 'Collect Fine'],
     '/library/lost-damaged': ['View Books', 'Edit Book'],
+    '/library/complaints': ['View Books', 'Issue Book', 'View Complaints', 'Manage Complaints'],
     '/library/reports': ['View Books', 'View All Reports'],
     '/hostel-warden/dashboard': ['View Hostels'],
     '/hostel-warden/rooms': ['Manage Rooms'],
@@ -313,12 +330,12 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
         path: '/admissions/dashboard',
         badge: pendingAdmissionsCount,
         subItems: [
-          { name: 'Admissions Dashboard', path: '/admissions/dashboard', icon: LayoutDashboard },
+          { name: 'Enrollment Dashboard', path: '/admissions/dashboard', icon: LayoutDashboard },
           { name: 'Share Registration Link', path: '/admissions/new', icon: UserPlus },
           { name: 'Pending Applications', path: '/admissions/applications', icon: FileText, badge: pendingAdmissionsCount },
           { name: 'Approved Students', path: '/admissions/approved', icon: GraduationCap },
           { name: 'Rejected Students', path: '/admissions/rejected', icon: AlertCircle },
-          { name: 'Admission Reports', path: '/admissions/reports', icon: PieChart },
+          { name: 'Enrollment Reports', path: '/admissions/reports', icon: PieChart },
         ]
       },
       {
@@ -430,6 +447,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
           { name: 'Issue & Return Desk', path: '/library/issue-return', icon: ClipboardList },
           { name: 'Penalties & Fines', path: '/library/fines', icon: DollarSign },
           { name: 'Lost & Damaged Books', path: '/library/lost-damaged', icon: AlertCircle },
+          { name: 'Library Complaints', path: '/library/complaints', icon: AlertCircle },
         ]
       },
       {
@@ -454,6 +472,7 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
     icon: GraduationCap,
     items: [
       { name: 'Dashboard', icon: LayoutDashboard, path: '/student/dashboard' },
+      { name: 'Attendance', icon: CheckSquare, path: '/student/attendance' },
       { name: 'My Profile', icon: Users, path: '/student/profile' },
       { name: 'Study Materials', icon: BookOpen, path: '/student/materials', badge: unreadMaterials },
       { name: 'Assignments', icon: FileText, path: '/student/assignments', badge: unreadAssignments },
@@ -552,6 +571,8 @@ export const Sidebar = ({ isOpen = true, setIsSidebarOpen, onLogoutClick }) => {
       ...coreFeaturesSection,
       items: coreFeaturesSection.items.filter(item =>
         ['Student Management', 'Teacher Management', 'Academic Management', 'Assignment & Study Material', 'Notice & Communication', 'Dashboard & Reports'].includes(item.name)
+      ).concat(
+        premiumFeaturesSection.items.filter(item => item.name === 'Complaint & Discipline')
       )
     }];
   } else {

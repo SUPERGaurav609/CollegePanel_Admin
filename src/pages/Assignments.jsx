@@ -36,7 +36,6 @@ const Assignments = () => {
     subject: '',
     branch: '',
     semester: '',
-    section: '',
     description: '',
     dueDate: '',
     totalMarks: '25',
@@ -50,7 +49,6 @@ const Assignments = () => {
   const [subjects, setSubjects] = useState([]);
   const [branches, setBranches] = useState([]);
   const [semesters, setSemesters] = useState([]);
-  const [sections, setSections] = useState([]);
   const [formLoading, setFormLoading] = useState(false);
   const [fileUploading, setFileUploading] = useState(false);
   const [editId, setEditId] = useState(null);
@@ -77,7 +75,6 @@ const Assignments = () => {
     fetchTeachers();
     fetchTabCounts();
     fetchSemesters();
-    fetchSections();
   }, []);
 
   useEffect(() => {
@@ -147,15 +144,6 @@ const Assignments = () => {
     }
   };
 
-  const fetchSections = async () => {
-    try {
-      const res = await axiosInstance.get('/academics/sections');
-      setSections(res.data.data || res.data || []);
-    } catch (error) {
-      console.error('Failed to fetch sections', error);
-    }
-  };
-
   const fetchAssignments = async () => {
     setLoading(true);
     try {
@@ -212,7 +200,6 @@ const Assignments = () => {
       subject: '',
       branch: '',
       semester: '',
-      section: '',
       description: '',
       dueDate: '',
       totalMarks: '25',
@@ -230,8 +217,7 @@ const Assignments = () => {
     setFormData(prev => ({
       ...prev,
       assignmentId: newId,
-      totalMarks: '25',
-      section: sections.length > 0 ? sections[0].name : 'A'
+      totalMarks: '25'
     }));
     setShowAddModal(true);
   };
@@ -243,7 +229,6 @@ const Assignments = () => {
       subject: assignment.subject || '',
       branch: assignment.branch || assignment.course || '',
       semester: assignment.semester || '',
-      section: assignment.section || '',
       description: assignment.description || '',
       dueDate: assignment.dueDate ? assignment.dueDate.split('T')[0] : '',
       totalMarks: assignment.totalMarks || '25',
@@ -556,7 +541,7 @@ const Assignments = () => {
                     </div>
                   </td>
                   <td className="py-4 px-6 text-[13px] text-gray-600">{assignment.subject}</td>
-                  <td className="py-4 px-6 text-[13px] text-gray-600">{assignment.semester} - Sec {assignment.section}</td>
+                  <td className="py-4 px-6 text-[13px] text-gray-600">{assignment.semester || '-'}</td>
                   <td className="py-4 px-6 text-[13px] text-gray-600">{formatDate(assignment.dueDate)}</td>
                   <td className="py-4 px-6">
                     <div className="flex flex-col gap-1">
@@ -724,7 +709,7 @@ const Assignments = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[13px] font-semibold text-gray-700 mb-2">Semester *</label>
                   <select
@@ -735,19 +720,6 @@ const Assignments = () => {
                     <option value="">Select Semester</option>
                     {semesters.map(s => (
                       <option key={s._id} value={`Sem ${s.semesterNumber}`}>Sem {s.semesterNumber}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 mb-2">Section *</label>
-                  <select
-                    value={formData.section}
-                    onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary bg-white"
-                  >
-                    <option value="">Select Section</option>
-                    {sections.map(s => (
-                      <option key={s._id} value={s.name}>{s.name}</option>
                     ))}
                   </select>
                 </div>
@@ -945,7 +917,7 @@ const Assignments = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[13px] font-semibold text-gray-700 mb-2">Semester *</label>
                   <select
@@ -956,19 +928,6 @@ const Assignments = () => {
                     <option value="">Select Semester</option>
                     {semesters.map(s => (
                       <option key={s._id} value={`Sem ${s.semesterNumber}`}>Sem {s.semesterNumber}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 mb-2">Section *</label>
-                  <select
-                    value={formData.section}
-                    onChange={(e) => setFormData({ ...formData, section: e.target.value })}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary bg-white"
-                  >
-                    <option value="">Select Section</option>
-                    {sections.map(s => (
-                      <option key={s._id} value={s.name}>{s.name}</option>
                     ))}
                   </select>
                 </div>
@@ -1122,7 +1081,7 @@ const Assignments = () => {
                   <DetailRow label="Title" value={selectedAssignment.title} />
                   <DetailRow label="Subject" value={selectedAssignment.subject} />
                   <DetailRow label="Teacher" value={selectedAssignment.teacherName} />
-                  <DetailRow label="Class" value={`${selectedAssignment.semester} - Section ${selectedAssignment.section}`} />
+                  <DetailRow label="Semester" value={selectedAssignment.semester || '-'} />
                   <DetailRow label="Branch" value={selectedAssignment.branch || selectedAssignment.course} />
                   <DetailRow label="Total Marks" value={`${selectedAssignment.totalMarks} marks`} />
                 </div>

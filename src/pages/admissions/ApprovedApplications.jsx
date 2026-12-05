@@ -10,6 +10,7 @@ import StudentDetailsModal from '../../components/StudentDetailsModal';
 const ApprovedApplications = () => {
   const canViewAdmissions = checkPermission('View Admissions');
   const [applications, setApplications] = useState([]);
+  const [dynamicSessions, setDynamicSessions] = useState([]);
   const [search, setSearch] = useState('');
   const [filterBranch, setFilterBranch] = useState('All Branches');
   const [filterSession, setFilterSession] = useState('All Sessions');
@@ -23,13 +24,20 @@ const ApprovedApplications = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
-        headers: { Authorization: `Bearer ${token}` },
-        params: { limit: 1000 }
-      });
+      const [res, sesRes] = await Promise.all([
+        axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+          headers: { Authorization: `Bearer ${token}` },
+          params: { limit: 1000 }
+        }),
+        axios.get(`${import.meta.env.VITE_API_URL}/academics/sessions`, {
+          headers: { Authorization: `Bearer ${token}` }
+        }).catch(() => ({ data: [] }))
+      ]);
       // Filter strictly for approved/registered ones
       const approvedApps = (res.data.admissions || res.data).filter(a => a.stage === 'Admitted' || a.status === 'Approved' || a.registrationStatus === 'Registered');
       setApplications(approvedApps);
+      const sesList = Array.isArray(sesRes.data) ? sesRes.data : (sesRes.data?.data || []);
+      setDynamicSessions(sesList.map(s => s.name?.trim()).filter(Boolean));
     } catch (error) {
       console.error('Error fetching applications', error);
       toast.error('Failed to load approved applications');
@@ -50,7 +58,7 @@ const ApprovedApplications = () => {
   }
 
   const branches = ['All Branches', ...new Set(applications.map(a => a.branch).filter(Boolean))];
-  const sessions = ['All Sessions', ...new Set(applications.map(a => a.session || a.academicSession).filter(Boolean))];
+  const sessions = ['All Sessions', ...new Set([...dynamicSessions, ...applications.map(a => a.session || a.academicSession).filter(Boolean)])];
   const years = ['All Years', ...new Set(applications.map(a => a.year).filter(Boolean))];
 
   const filteredApps = applications.filter(a => {

@@ -89,10 +89,18 @@ const StudyMaterials = () => {
                     <span className="text-gray-400 font-medium">Material Type</span>
                     <span className="text-gray-700 font-semibold">{item.type}</span>
                   </div>
-                  <div className="flex justify-between items-center text-[12px]">
-                    <span className="text-gray-400 font-medium">File Size</span>
-                    <span className="text-gray-700 font-semibold">{item.size || 'Unknown'}</span>
-                  </div>
+                  {item.size && item.size !== 'Unknown' && (
+                    <div className="flex justify-between items-center text-[12px]">
+                      <span className="text-gray-400 font-medium">File Size</span>
+                      <span className="text-gray-700 font-semibold">{item.size}</span>
+                    </div>
+                  )}
+                  {item.uploadedByName && (
+                    <div className="flex justify-between items-center text-[12px]">
+                      <span className="text-gray-400 font-medium">Uploaded By</span>
+                      <span className="text-gray-700 font-semibold">{item.uploadedByName}</span>
+                    </div>
+                  )}
                 </div>
 
                 <button 

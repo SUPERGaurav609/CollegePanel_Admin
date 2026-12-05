@@ -191,7 +191,10 @@ const Hostel = () => {
               </div>
               {allocation ? (
                 <p className="text-[13px] text-gray-600 mt-1">
-                  <strong>Block:</strong> {allocation.roomId?.blockName || 'N/A'} • <strong>Room No:</strong> {allocation.roomId?.roomNumber || 'N/A'} • <strong>Type:</strong> {allocation.roomId?.type || 'Standard'}
+                  {allocation.roomId?.blockName && (
+                    <><strong>Block:</strong> {allocation.roomId.blockName} • </>
+                  )}
+                  <strong>Room No:</strong> {allocation.roomId?.roomNumber || 'N/A'} • <strong>Type:</strong> {allocation.roomId?.type || 'Standard'}
                 </p>
               ) : (
                 <p className="text-[13px] text-gray-500 mt-0.5">

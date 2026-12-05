@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
 import axiosInstance from '../utils/axiosInstance';
+import { fetchMeLite } from '../utils/sessionCache';
 import { requestNotificationPermission, onForegroundMessage } from '../config/firebase';
 
 const SocketContext = createContext();
@@ -226,25 +227,24 @@ export const SocketProvider = ({ children }) => {
         if (userId) newSocket.emit('register', userId);
         if (collegeId) {
           newSocket.emit('join_college', collegeId);
-        } else {
-          // Fallback fetch to resolve collegeId if missing
-          axiosInstance.get('/college-admin/me').then(res => {
-            const cId = res.data?.collegeId || res.data?._id;
+        } else if ((adminInfo.role || '').toLowerCase() === 'student') {
+          axiosInstance.get('/student-portal/profile').then(res => {
+            const cId = res.data?.collegeId || res.data?.college?._id;
             if (cId) {
               adminInfo.collegeId = cId;
               try { localStorage.setItem('admin_info', JSON.stringify(adminInfo)); } catch (e) {}
               newSocket.emit('join_college', cId);
             }
-          }).catch(() => {
-            axiosInstance.get('/student-portal/profile').then(res => {
-              const cId = res.data?.collegeId || res.data?.college?._id;
-              if (cId) {
-                adminInfo.collegeId = cId;
-                try { localStorage.setItem('admin_info', JSON.stringify(adminInfo)); } catch (e) {}
-                newSocket.emit('join_college', cId);
-              }
-            }).catch(() => {});
-          });
+          }).catch(() => {});
+        } else {
+          fetchMeLite().then(data => {
+            const cId = data?.collegeId || data?.collegeDetails?._id || data?._id;
+            if (cId) {
+              adminInfo.collegeId = cId;
+              try { localStorage.setItem('admin_info', JSON.stringify(adminInfo)); } catch (e) {}
+              newSocket.emit('join_college', cId);
+            }
+          }).catch(() => {});
         }
       });
 
@@ -274,7 +274,7 @@ export const SocketProvider = ({ children }) => {
                   </div>
                 </div>
                 <div className="ml-3 flex-1">
-                  <p className="text-sm font-bold text-gray-900">{data.title || 'New Admission Application!'}</p>
+                  <p className="text-sm font-bold text-gray-900">{data.title || 'New Enrollment Application!'}</p>
                   <p className="mt-1 text-xs text-gray-700 leading-relaxed font-medium">
                     <span className="font-semibold text-primary">{data.name}</span> applied for <span className="font-semibold text-gray-900">{data.course}</span> {data.branch ? `(${data.branch})` : ''}
                   </p>

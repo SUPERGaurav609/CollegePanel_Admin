@@ -4,7 +4,7 @@ import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { X, AlertTriangle, MapPin, Compass } from 'lucide-react';
 import toast from 'react-hot-toast';
-import axiosInstance from '../utils/axiosInstance';
+import { fetchMeLite, clearMeCache } from '../utils/sessionCache';
 
 const Layout = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 768);
@@ -85,10 +85,10 @@ const Layout = ({ children }) => {
       setIsInitializingLocation(false);
     }
 
-    const syncPermissions = async () => {
+    const syncPermissions = async (force = false) => {
       try {
-        const res = await axiosInstance.get('/college-admin/me');
-        const latestData = res.data;
+        const latestData = await fetchMeLite(force);
+        if (!latestData) return;
         const currentInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
         
         const latestPerms = latestData.permissions || [];
@@ -123,10 +123,18 @@ const Layout = ({ children }) => {
     };
     
     syncPermissions();
-  }, [location.pathname]);
+
+    const syncInterval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncPermissions(true);
+      }
+    }, 180000);
+
+    return () => clearInterval(syncInterval);
+  }, []);
 
   const handleLogoutConfirm = () => {
-    // Clear all auth data from localStorage
+    clearMeCache();
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_info');
     
@@ -242,7 +250,7 @@ const Layout = ({ children }) => {
         fixed md:static inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-in-out h-full print:hidden
         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
       `}>
-        <Sidebar key={permissionsKey} isOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} onLogoutClick={() => setShowLogoutModal(true)} />
+        <Sidebar isOpen={isSidebarOpen} setIsSidebarOpen={setIsSidebarOpen} onLogoutClick={() => setShowLogoutModal(true)} />
       </div>
 
       <div className="flex-1 flex flex-col overflow-hidden w-full print:overflow-visible">

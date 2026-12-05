@@ -127,7 +127,7 @@ const Dashboard = () => {
         marker: { symbol: 'circle', radius: 4, fillColor: '#fff', lineWidth: 2, lineColor: 'var(--color-primary)' }
       },
       {
-        name: 'Admissions', data: d.monthlyAdmissions || Array(12).fill(0),
+        name: 'Enrollments', data: d.monthlyAdmissions || Array(12).fill(0),
         color: '#3B82F6', lineWidth: 3, dashStyle: 'Dash',
         marker: { symbol: 'circle', radius: 4, fillColor: '#fff', lineWidth: 2, lineColor: '#3B82F6' }
       }
@@ -184,11 +184,11 @@ const Dashboard = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard icon={Users}        label="Total Students"      value={d.totalStudents}    sub={`${d.totalStudents} enrolled`}   color="text-blue-600"    bg="bg-blue-50"    to="/students" />
         <StatCard icon={UserSquare2}  label="Total Employees"     value={d.totalEmployees}   sub={`${d.facultyCount} faculty`}     color="text-violet-600"  bg="bg-violet-50"  to="/employees" />
-        <StatCard icon={GraduationCap} label="Active Sections"   value={d.totalClasses}     sub="Classes / Sections"              color="text-emerald-600" bg="bg-emerald-50" to="/academics" />
+        <StatCard icon={GraduationCap} label="Active Classes"    value={d.totalClasses}     sub="Academic Schedule"              color="text-emerald-600" bg="bg-emerald-50" to="/academics" />
         <StatCard icon={BookMarked}   label="Registered Subjects" value={d.totalSubjects}    sub="Subjects"                        color="text-amber-600"   bg="bg-amber-50"   to="/academics" />
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <StatCard icon={UserPlus}     label="Total Admissions"    value={d.totalAdmissions}  sub="All stages"                      color="text-cyan-600"    bg="bg-cyan-50"    to="/admissions/dashboard" />
+        <StatCard icon={UserPlus}     label="Total Enrollments"   value={d.totalAdmissions}  sub="All stages"                      color="text-cyan-600"    bg="bg-cyan-50"    to="/admissions/dashboard" />
         <StatCard icon={Activity}     label="New Applications"    value={d.newApplications}  sub="This month"                      color="text-pink-600"    bg="bg-pink-50"    to="/admissions/applications" />
         <StatCard icon={Bed}          label="Hostel Occupancy"    value={isModuleUnlocked('hostel') ? `${hostelOccupancyPct}%` : 'Locked'} sub={isModuleUnlocked('hostel') ? 'Beds occupied' : 'Premium Module'} color="text-indigo-600"  bg="bg-indigo-50"  to="/hostel-warden/dashboard" isPremium />
         <StatCard icon={AlertCircle}  label="Open Complaints"     value={isModuleUnlocked('complaints') ? d.pendingComplaints : 'Locked'} sub={isModuleUnlocked('complaints') ? 'Pending / In-Progress' : 'Premium Module'} color="text-orange-600"  bg="bg-orange-50"  to="/complaints" isPremium />
@@ -198,10 +198,10 @@ const Dashboard = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
           <div className="flex items-center justify-between mb-1">
-            <h3 className="text-[14px] font-bold text-gray-800">Enrollment & Admissions Trend</h3>
+            <h3 className="text-[14px] font-bold text-gray-800">Student &amp; Enrollment Trend</h3>
             <span className="text-[11px] font-semibold text-gray-400 bg-gray-50 px-2.5 py-1 rounded-full">This Year ({new Date().getFullYear()})</span>
           </div>
-          <p className="text-[11px] text-gray-400 mb-3">Monthly student enrollments vs new admissions</p>
+          <p className="text-[11px] text-gray-400 mb-3">Monthly active students vs new enrollments</p>
           <HCReact highcharts={Highcharts} options={monthlyTrendChart} containerProps={{ style: { width: '100%' } }} />
         </div>
 

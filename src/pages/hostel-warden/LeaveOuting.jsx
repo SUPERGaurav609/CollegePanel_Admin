@@ -483,7 +483,7 @@ const LeaveOuting = () => {
                     <option value="">Select student...</option>
                     {allocatedStudents.map(a => (
                       <option key={a.studentId?._id} value={a.studentId?._id}>
-                        {a.studentId?.studentName} — {a.studentId?.studentId} ({a.roomId?.blockName} {a.roomId?.roomNumber})
+                        {a.studentId?.studentName} — {a.studentId?.studentId} ({a.roomId?.blockName ? `${a.roomId.blockName} ` : 'Room '}{a.roomId?.roomNumber})
                       </option>
                     ))}
                   </select>

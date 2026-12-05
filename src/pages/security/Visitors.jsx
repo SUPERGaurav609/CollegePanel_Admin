@@ -314,7 +314,7 @@ const Visitors = () => {
                   <input 
                     type="text" 
                     required
-                    placeholder="e.g. Admission Cell, Mr. Sharma"
+                    placeholder="e.g. Enrollment Cell, Mr. Sharma"
                     value={newVisitor.meetPerson}
                     onChange={(e) => setNewVisitor({...newVisitor, meetPerson: e.target.value})}
                     className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"

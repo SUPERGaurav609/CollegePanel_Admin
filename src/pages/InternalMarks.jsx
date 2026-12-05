@@ -23,14 +23,12 @@ const InternalMarks = () => {
   // Dropdown options
   const [departments, setDepartments] = useState([]);
   const [semesters, setSemesters] = useState([]);
-  const [sections, setSections] = useState([]);
   const [subjects, setSubjects] = useState([]);
   
   // Filters
   const [filters, setFilters] = useState({
     department: '',
     semester: '',
-    section: '',
     subject: '',
     examType: 'Internal 1'
   });
@@ -42,29 +40,25 @@ const InternalMarks = () => {
   useEffect(() => {
     const fetchOptions = async () => {
       try {
-        const [deptRes, semRes, secRes, subRes] = await Promise.all([
+        const [deptRes, semRes, subRes] = await Promise.all([
           axiosInstance.get('/academics/departments'),
           axiosInstance.get('/academics/semesters'),
-          axiosInstance.get('/academics/sections'),
           axiosInstance.get('/academics/subjects')
         ]);
 
         const depts = Array.isArray(deptRes.data) ? deptRes.data : (deptRes.data?.data || []);
         const sems = Array.isArray(semRes.data) ? semRes.data : (semRes.data?.data || []);
-        const secs = Array.isArray(secRes.data) ? secRes.data : (secRes.data?.data || []);
         const subs = Array.isArray(subRes.data) ? subRes.data : (subRes.data?.data || []);
 
         const uniqueDepts = Array.from(new Map(depts.map(d => [d.name?.trim(), d])).values()).filter(d => d.name);
         setDepartments(uniqueDepts);
         setSemesters(sems);
-        setSections(secs);
         setSubjects(subs);
 
         // Set default filter values if we have data
         setFilters({
           department: uniqueDepts[0]?.name || '',
           semester: sems[0]?.semesterNumber?.toString() || '1',
-          section: secs[0]?.name || 'A',
           subject: subs[0]?.name || '',
           examType: 'Internal 1'
         });
@@ -80,17 +74,33 @@ const InternalMarks = () => {
     if (!filters.department || !filters.subject || !filters.semester) return;
     setLoading(true);
     try {
-      // Step A: Find or create the Examination for this filter combination
-      const examName = `${filters.examType} - ${filters.subject}`;
+      // Step A & B: Find Examination and fetch Students in parallel
       const examSearchQuery = filters.examType;
-      
-      const examsRes = await axiosInstance.get('/exams', {
-        params: {
-          course: filters.department,
-          search: examSearchQuery
-        }
-      });
+      let yearVal = '1st Year';
+      const semNo = parseInt(filters.semester);
+      if (semNo === 3 || semNo === 4) yearVal = '2nd Year';
+      else if (semNo === 5 || semNo === 6) yearVal = '3rd Year';
+      else if (semNo === 7 || semNo === 8) yearVal = '4th Year';
+
+      const [examsRes, studentsRes] = await Promise.all([
+        axiosInstance.get('/exams', {
+          params: {
+            course: filters.department,
+            search: examSearchQuery
+          }
+        }),
+        axiosInstance.get('/students', {
+          params: {
+            limit: 1000,
+            branch: filters.department,
+            year: yearVal
+          }
+        })
+      ]);
+
       const examsList = examsRes.data?.data || [];
+      const studentsList = studentsRes.data?.data || studentsRes.data || [];
+
       // Look for exam with exact subject & name
       let exam = examsList.find(e => e.subject === filters.subject && e.examName === filters.examType && e.semester === filters.semester);
 
@@ -112,22 +122,6 @@ const InternalMarks = () => {
       const currentExamId = exam._id;
       setExamId(currentExamId);
 
-      // Step B: Fetch all students of this department (branch) and mapped year
-      let yearVal = '1st Year';
-      const semNo = parseInt(filters.semester);
-      if (semNo === 3 || semNo === 4) yearVal = '2nd Year';
-      else if (semNo === 5 || semNo === 6) yearVal = '3rd Year';
-      else if (semNo === 7 || semNo === 8) yearVal = '4th Year';
-
-      const studentsRes = await axiosInstance.get('/students', {
-        params: {
-          limit: 1000,
-          branch: filters.department,
-          year: yearVal
-        }
-      });
-      const studentsList = studentsRes.data?.data || studentsRes.data || [];
-
       // Step C: Fetch existing exam results for this examId
       const resultsRes = await axiosInstance.get(`/exams/${currentExamId}/results`, {
         params: { limit: 1000 }
@@ -142,7 +136,6 @@ const InternalMarks = () => {
           rollNo: s.studentId,
           studentName: s.studentName,
           semester: filters.semester,
-          section: filters.section,
           marks: result ? result.theoryMarks : null,
           maxMarks: maxMarks,
           status: result ? result.status : 'Pending',
@@ -390,18 +383,6 @@ const InternalMarks = () => {
 
         <div className="relative">
           <select 
-            value={filters.section}
-            onChange={(e) => setFilters({...filters, section: e.target.value})}
-            className="appearance-none bg-[#F9FAFB] border border-gray-200 text-gray-700 py-2.5 pl-4 pr-10 rounded-lg text-[13px] font-medium focus:outline-none cursor-pointer shadow-sm"
-          >
-            <option value="">Select Section</option>
-            {sections.map(s => <option key={s._id} value={s.name}>{s.name}</option>)}
-          </select>
-          <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
-        </div>
-
-        <div className="relative">
-          <select 
             value={filters.subject}
             onChange={(e) => setFilters({...filters, subject: e.target.value})}
             className="appearance-none bg-[#F9FAFB] border border-gray-200 text-gray-700 py-2.5 pl-4 pr-10 rounded-lg text-[13px] font-medium focus:outline-none cursor-pointer shadow-sm"
@@ -431,7 +412,7 @@ const InternalMarks = () => {
         <BookOpen size={18} className="text-blue-600 flex-shrink-0 mt-0.5" />
         <div>
           <p className="text-[13px] text-blue-800 font-semibold">
-            {filters.subject || 'Select Subject'} - {filters.examType} | {filters.department || 'Select Branch'} | Semester {filters.semester || 'Select Sem'} - Section {filters.section || 'Select Sec'}
+            {filters.subject || 'Select Subject'} - {filters.examType} | {filters.department || 'Select Branch'} | Semester {filters.semester || 'Select Sem'}
           </p>
           <p className="text-[12px] text-blue-600 mt-0.5">Maximum Marks: {maxMarks} | Total Students: {students.length}</p>
         </div>
@@ -463,7 +444,7 @@ const InternalMarks = () => {
                 <tr key={student._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                   <td className="py-4 px-6 text-[13px] font-semibold text-primary">{student.rollNo}</td>
                   <td className="py-4 px-6 text-[13px] text-gray-800 font-semibold">{student.studentName}</td>
-                  <td className="py-4 px-6 text-[13px] text-gray-600 font-medium">Semester {student.semester} - Sec {student.section}</td>
+                  <td className="py-4 px-6 text-[13px] text-gray-600 font-medium">Semester {student.semester}</td>
                   <td className="py-4 px-6">
                     {editingRow === student._id ? (
                       <div className="flex items-center gap-2">

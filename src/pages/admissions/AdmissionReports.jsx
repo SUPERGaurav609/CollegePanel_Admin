@@ -44,8 +44,8 @@ const AdmissionReports = () => {
           const stats = res.data.stats;
           setSummaryData([
             { label: 'Total Applications', value: stats.totalApplications || 0 },
-            { label: 'Approved Admissions', value: stats.approvedAdmissions || 0 },
-            { label: 'Cancelled Admissions', value: stats.rejectedAdmissions || 0 },
+            { label: 'Approved Enrollments', value: stats.approvedAdmissions || 0 },
+            { label: 'Cancelled Enrollments', value: stats.rejectedAdmissions || 0 },
           ]);
         }
       } catch (error) {
@@ -139,8 +139,8 @@ const AdmissionReports = () => {
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter']">
       <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-[18px] font-bold text-gray-800">Admission Reports</h2>
-          <p className="text-[12px] text-gray-500 mt-0.5">Generate and export dynamic admission reports</p>
+          <h2 className="text-[18px] font-bold text-gray-800">Enrollment Reports</h2>
+          <p className="text-[12px] text-gray-500 mt-0.5">Generate and export dynamic enrollment reports</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button onClick={exportPDF} disabled={loading || reportData.data.length === 0} className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50">

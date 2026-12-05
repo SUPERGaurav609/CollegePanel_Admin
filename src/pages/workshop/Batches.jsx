@@ -50,7 +50,7 @@ const StudentBatches = () => {
             <tr className="bg-gray-50 border-b border-gray-100">
               <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Batch Code</th>
               <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Department</th>
-              <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Semester / Academic Section</th>
+              <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Semester</th>
               <th className="py-4 px-6 text-[12px] font-bold text-gray-800 text-center">Students Registered</th>
               <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Assigned Workshop Section</th>
               <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Timings</th>
@@ -61,7 +61,7 @@ const StudentBatches = () => {
               <tr key={item.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                 <td className="py-4 px-6 text-[13px] font-bold text-gray-900">{item.name}</td>
                 <td className="py-4 px-6 text-[13px] text-gray-800 font-semibold">{item.dept}</td>
-                <td className="py-4 px-6 text-[13px] text-gray-600 font-medium">{item.semester} - {item.section}</td>
+                <td className="py-4 px-6 text-[13px] text-gray-600 font-medium">{item.semester || '-'}</td>
                 <td className="py-4 px-6 text-[13px] text-center font-bold text-primary">{item.studentsCount} Studs</td>
                 <td className="py-4 px-6 text-[13px] text-gray-700 font-semibold">{item.sectionName}</td>
                 <td className="py-4 px-6 text-[13px] text-gray-500 font-semibold">{item.timing}</td>

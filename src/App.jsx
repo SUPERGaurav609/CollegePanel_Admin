@@ -1,153 +1,114 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Layout from './components/Layout';
 import PrivateRoute from './components/PrivateRoute';
 import { SocketProvider } from './context/SocketContext';
-import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
-import Admissions from './pages/Admissions';
-import Students from './pages/Students';
-import Academics from './pages/Academics';
-import Teachers from './pages/Teachers';
-import Hods from './pages/Hods';
-import Roles from './pages/Roles';
-import Employees from './pages/Employees';
-import Fees from './pages/Fees';
-import Library from './pages/Library';
-import Hostel from './pages/Hostel';
-import Reports from './pages/Reports';
-import Notice from './pages/Notice';
-import Complaints from './pages/Complaints';
-import Profile from './pages/Profile';
-import Notifications from './pages/Notifications';
-import Assignments from './pages/Assignments';
-import StudyMaterials from './pages/StudyMaterials';
 import PublicTeacherForm from './pages/PublicTeacherForm';
-import TeacherOnboarding from './pages/TeacherOnboarding';
-
-// Admissions Pages
-import AdmissionsDashboard from './pages/admissions/Dashboard';
-import Applications from './pages/admissions/Applications';
-import ApprovedApplications from './pages/admissions/ApprovedApplications';
-import RejectedApplications from './pages/admissions/RejectedApplications';
-import NewAdmission from './pages/admissions/NewAdmission';
 import PublicAdmissionForm from './pages/admissions/PublicAdmissionForm';
-import AdmissionReports from './pages/admissions/AdmissionReports';
-
-
-// Library Pages
-import LibraryDashboard from './pages/library/Dashboard';
-import LibraryBooks from './pages/library/Books';
-import LibraryIssueReturn from './pages/library/IssueReturn';
-import LibraryFines from './pages/library/Fines';
-import LibraryLostDamaged from './pages/library/LostDamaged';
-import LibraryReports from './pages/library/Reports';
-
-// Hostel Warden Pages
-import HostelWardenDashboard from './pages/hostel-warden/Dashboard';
-import HostelWardenRooms from './pages/hostel-warden/Rooms';
-import HostelWardenAllotment from './pages/hostel-warden/Allotment';
-import HostelWardenCheckInOut from './pages/hostel-warden/CheckInOut';
-import HostelWardenLeaveOuting from './pages/hostel-warden/LeaveOuting';
-import HostelWardenVisitors from './pages/hostel-warden/Visitors';
-import HostelWardenComplaints from './pages/hostel-warden/Complaints';
-import HostelWardenIncidents from './pages/hostel-warden/Incidents';
-import HostelWardenInventory from './pages/hostel-warden/Inventory';
-import HostelWardenNotices from './pages/hostel-warden/Notices';
-import HostelWardenAttendance from './pages/hostel-warden/Attendance';
-import HostelWardenReports from './pages/hostel-warden/Reports';
-
-// Mess Manager Pages
-import MessDashboard from './pages/mess/Dashboard';
-import MessMealMenu from './pages/mess/MealMenu';
-import MessStudents from './pages/mess/MessStudents';
-import MessStockInventory from './pages/mess/StockInventory';
-import MessDailyConsumption from './pages/mess/DailyConsumption';
-import MessPurchaseRequests from './pages/mess/PurchaseRequests';
-import MessComplaints from './pages/mess/Complaints';
-import MessReports from './pages/mess/Reports';
-
-// Lab Assistant Pages
-import LabDashboard from './pages/lab/Dashboard';
-import LabUnits from './pages/lab/Labs';
-import LabEquipment from './pages/lab/Equipment';
-import LabPracticalSchedule from './pages/lab/PracticalSchedule';
-import LabIssueReturn from './pages/lab/IssueReturn';
-import LabConsumableStock from './pages/lab/ConsumableStock';
-import LabMaintenance from './pages/lab/Maintenance';
-import LabDamageLost from './pages/lab/DamageLost';
-import LabSafetyChecklist from './pages/lab/SafetyChecklist';
-import LabReports from './pages/lab/Reports';
-
-// Workshop Instructor Pages
-import WorkshopDashboard from './pages/workshop/Dashboard';
-import WorkshopSchedule from './pages/workshop/Schedule';
-import WorkshopBatches from './pages/workshop/Batches';
-import WorkshopJobs from './pages/workshop/Jobs';
-import WorkshopMachines from './pages/workshop/Machines';
-import WorkshopToolIssueReturn from './pages/workshop/ToolIssueReturn';
-import WorkshopConsumableStock from './pages/workshop/ConsumableStock';
-import WorkshopMaintenance from './pages/workshop/Maintenance';
-import WorkshopSafetyChecklist from './pages/workshop/SafetyChecklist';
-import WorkshopReports from './pages/workshop/Reports';
-
-// Placement Officer Pages
-import PlacementDashboard from './pages/placement/Dashboard';
-import PlacementStudentProfiles from './pages/placement/StudentProfiles';
-import PlacementCompanies from './pages/placement/Companies';
-import PlacementJobOpportunities from './pages/placement/JobOpportunities';
-import PlacementDrives from './pages/placement/PlacementDrives';
-import PlacementEligibilityShortlisting from './pages/placement/EligibilityShortlisting';
-import PlacementApplications from './pages/placement/Applications';
-import PlacementInterviews from './pages/placement/Interviews';
-import PlacementSelectionsOffers from './pages/placement/SelectionsOffers';
-import PlacementInternships from './pages/placement/Internships';
-import PlacementReports from './pages/placement/Reports';
-
-
-// Receptionist Pages
-import ReceptionistDashboard from './pages/receptionist/Dashboard';
-import ReceptionistVisitors from './pages/receptionist/Visitors';
-import ReceptionistCalls from './pages/receptionist/Calls';
-import ReceptionistAppointments from './pages/receptionist/Appointments';
-import ReceptionistHelpDesk from './pages/receptionist/HelpDesk';
-import ReceptionistGatePass from './pages/receptionist/GatePass';
-import ReceptionistCourier from './pages/receptionist/Courier';
-import ReceptionistReports from './pages/receptionist/Reports';
-
-// Security / Gate Operator Pages
-import SecurityDashboard from './pages/security/Dashboard';
-import SecurityStudentMovement from './pages/security/StudentMovement';
-import SecurityVisitors from './pages/security/Visitors';
-import SecurityGatePass from './pages/security/GatePass';
-import SecurityVehicles from './pages/security/Vehicles';
-import SecurityHostelMovement from './pages/security/HostelMovement';
-import SecurityIncidents from './pages/security/Incidents';
-import SecurityReports from './pages/security/Reports';
-
-// Student Portal Pages
-import StudentDashboard from './pages/student-portal/Dashboard';
-import StudentProfile from './pages/student-portal/Profile';
-import StudentAssignments from './pages/student-portal/Assignments';
-import StudentStudyMaterials from './pages/student-portal/StudyMaterials';
-import StudentHostel from './pages/student-portal/Hostel';
-import StudentPlacement from './pages/student-portal/Placement';
-import StudentComplaints from './pages/student-portal/Complaints';
-import StudentNotices from './pages/student-portal/Notices';
-import ScanAttendance from './pages/student-portal/ScanAttendance';
-
-// Teacher Portal Pages
-import TeacherDashboard from './pages/teacher-portal/Dashboard';
-import MyClasses from './pages/teacher-portal/MyClasses';
-import TeacherStudents from './pages/teacher-portal/Students';
-import TeacherAttendance from './pages/teacher-portal/Attendance';
-import TeacherNotices from './pages/teacher-portal/Notices';
-import TeacherStudyMaterials from './pages/teacher-portal/StudyMaterials';
-import TeacherAssignments from './pages/teacher-portal/Assignments';
-import TeacherComplaints from './pages/teacher-portal/Complaints';
+import { prefetchPublicFormFromUrl } from './utils/publicFormPrefetch';
 import PremiumLockScreen from './components/PremiumLockScreen';
 import { isModuleUnlocked } from './utils/moduleAccess';
+
+// Immediately kick off /form-options network call when user opens a public link
+prefetchPublicFormFromUrl();
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Admissions = lazy(() => import('./pages/Admissions'));
+const Students = lazy(() => import('./pages/Students'));
+const Academics = lazy(() => import('./pages/Academics'));
+const Teachers = lazy(() => import('./pages/Teachers'));
+const Hods = lazy(() => import('./pages/Hods'));
+const Roles = lazy(() => import('./pages/Roles'));
+const Employees = lazy(() => import('./pages/Employees'));
+const Fees = lazy(() => import('./pages/Fees'));
+const Library = lazy(() => import('./pages/Library'));
+const Hostel = lazy(() => import('./pages/Hostel'));
+const Reports = lazy(() => import('./pages/Reports'));
+const Notice = lazy(() => import('./pages/Notice'));
+const Complaints = lazy(() => import('./pages/Complaints'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const Assignments = lazy(() => import('./pages/Assignments'));
+const StudyMaterials = lazy(() => import('./pages/StudyMaterials'));
+const TeacherOnboarding = lazy(() => import('./pages/TeacherOnboarding'));
+
+// Admissions Pages
+const AdmissionsDashboard = lazy(() => import('./pages/admissions/Dashboard'));
+const Applications = lazy(() => import('./pages/admissions/Applications'));
+const ApprovedApplications = lazy(() => import('./pages/admissions/ApprovedApplications'));
+const RejectedApplications = lazy(() => import('./pages/admissions/RejectedApplications'));
+const NewAdmission = lazy(() => import('./pages/admissions/NewAdmission'));
+const AdmissionReports = lazy(() => import('./pages/admissions/AdmissionReports'));
+
+// Library Pages
+const LibraryDashboard = lazy(() => import('./pages/library/Dashboard'));
+const LibraryBooks = lazy(() => import('./pages/library/Books'));
+const LibraryIssueReturn = lazy(() => import('./pages/library/IssueReturn'));
+const LibraryFines = lazy(() => import('./pages/library/Fines'));
+const LibraryLostDamaged = lazy(() => import('./pages/library/LostDamaged'));
+const LibraryReports = lazy(() => import('./pages/library/Reports'));
+const LibraryComplaints = lazy(() => import('./pages/library/Complaints'));
+
+// Hostel Warden Pages
+const HostelWardenDashboard = lazy(() => import('./pages/hostel-warden/Dashboard'));
+const HostelWardenRooms = lazy(() => import('./pages/hostel-warden/Rooms'));
+const HostelWardenAllotment = lazy(() => import('./pages/hostel-warden/Allotment'));
+const HostelWardenCheckInOut = lazy(() => import('./pages/hostel-warden/CheckInOut'));
+const HostelWardenLeaveOuting = lazy(() => import('./pages/hostel-warden/LeaveOuting'));
+const HostelWardenVisitors = lazy(() => import('./pages/hostel-warden/Visitors'));
+const HostelWardenComplaints = lazy(() => import('./pages/hostel-warden/Complaints'));
+const HostelWardenIncidents = lazy(() => import('./pages/hostel-warden/Incidents'));
+const HostelWardenInventory = lazy(() => import('./pages/hostel-warden/Inventory'));
+const HostelWardenNotices = lazy(() => import('./pages/hostel-warden/Notices'));
+const HostelWardenAttendance = lazy(() => import('./pages/hostel-warden/Attendance'));
+const HostelWardenReports = lazy(() => import('./pages/hostel-warden/Reports'));
+
+// Mess Manager Pages
+const MessDashboard = lazy(() => import('./pages/mess/Dashboard'));
+const MessMealMenu = lazy(() => import('./pages/mess/MealMenu'));
+const MessStudents = lazy(() => import('./pages/mess/MessStudents'));
+const MessStockInventory = lazy(() => import('./pages/mess/StockInventory'));
+const MessDailyConsumption = lazy(() => import('./pages/mess/DailyConsumption'));
+const MessPurchaseRequests = lazy(() => import('./pages/mess/PurchaseRequests'));
+const MessComplaints = lazy(() => import('./pages/mess/Complaints'));
+const MessReports = lazy(() => import('./pages/mess/Reports'));
+
+// Additional Campus Modules
+const LabDashboard = lazy(() => import('./pages/lab/Dashboard'));
+const WorkshopDashboard = lazy(() => import('./pages/workshop/Dashboard'));
+const PlacementDashboard = lazy(() => import('./pages/placement/Dashboard'));
+const ReceptionistDashboard = lazy(() => import('./pages/receptionist/Dashboard'));
+const SecurityDashboard = lazy(() => import('./pages/security/Dashboard'));
+
+// Student Portal Pages
+const StudentDashboard = lazy(() => import('./pages/student-portal/Dashboard'));
+const StudentAttendance = lazy(() => import('./pages/student-portal/Attendance'));
+const StudentProfile = lazy(() => import('./pages/student-portal/Profile'));
+const StudentAssignments = lazy(() => import('./pages/student-portal/Assignments'));
+const StudentStudyMaterials = lazy(() => import('./pages/student-portal/StudyMaterials'));
+const StudentHostel = lazy(() => import('./pages/student-portal/Hostel'));
+const StudentPlacement = lazy(() => import('./pages/student-portal/Placement'));
+const StudentComplaints = lazy(() => import('./pages/student-portal/Complaints'));
+const StudentNotices = lazy(() => import('./pages/student-portal/Notices'));
+const ScanAttendance = lazy(() => import('./pages/student-portal/ScanAttendance'));
+
+// Teacher Portal Pages
+const TeacherDashboard = lazy(() => import('./pages/teacher-portal/Dashboard'));
+const MyClasses = lazy(() => import('./pages/teacher-portal/MyClasses'));
+const TeacherStudents = lazy(() => import('./pages/teacher-portal/Students'));
+const TeacherAttendance = lazy(() => import('./pages/teacher-portal/Attendance'));
+const TeacherNotices = lazy(() => import('./pages/teacher-portal/Notices'));
+const TeacherStudyMaterials = lazy(() => import('./pages/teacher-portal/StudyMaterials'));
+const TeacherAssignments = lazy(() => import('./pages/teacher-portal/Assignments'));
+const TeacherComplaints = lazy(() => import('./pages/teacher-portal/Complaints'));
+
+const RouteLoader = () => (
+  <div className="flex items-center justify-center h-64">
+    <div className="w-7 h-7 border-3 border-primary border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
 // Dynamic Premium Route Guard based on College License
 const PremiumGuard = ({ moduleKey, moduleName, children }) => {
@@ -169,20 +130,22 @@ function App() {
   return (
     <Router>
       <Toaster position="top-right" />
-      <Routes>
-        {/* Login - outside Layout (no sidebar/header) */}
-        <Route path="/login" element={<Login />} />
-        
-        {/* Public Routes */}
-        <Route path="/public/admission/:collegeId" element={<PublicAdmissionForm />} />
-        <Route path="/public/teacher/:collegeId" element={<PublicTeacherForm />} />
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
+          {/* Login - outside Layout (no sidebar/header) */}
+          <Route path="/login" element={<Login />} />
+          
+          {/* Public Routes */}
+          <Route path="/public/admission/:collegeId" element={<PublicAdmissionForm />} />
+          <Route path="/public/teacher/:collegeId" element={<PublicTeacherForm />} />
 
-        {/* Protected Routes - inside Layout */}
-        <Route path="/*" element={
-          <PrivateRoute>
-            <SocketProvider>
-              <Layout>
-                <Routes>
+          {/* Protected Routes - inside Layout */}
+          <Route path="/*" element={
+            <PrivateRoute>
+              <SocketProvider>
+                <Layout>
+                  <Suspense fallback={<RouteLoader />}>
+                    <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 
                 {/* ── CORE ERP FEATURES (100% UNLOCKED & ACTIVE) ──────── */}
@@ -220,6 +183,7 @@ function App() {
                 <Route path="/library/issue-return" element={<PremiumGuard moduleKey="library" moduleName="Issue & Return Desk"><LibraryIssueReturn /></PremiumGuard>} />
                 <Route path="/library/fines" element={<PremiumGuard moduleKey="library" moduleName="Library Penalties & Fines"><LibraryFines /></PremiumGuard>} />
                 <Route path="/library/lost-damaged" element={<PremiumGuard moduleKey="library" moduleName="Lost & Damaged Books"><LibraryLostDamaged /></PremiumGuard>} />
+                <Route path="/library/complaints" element={<PremiumGuard moduleKey="library" moduleName="Library Complaints"><LibraryComplaints /></PremiumGuard>} />
                 <Route path="/library/reports" element={<PremiumGuard moduleKey="library" moduleName="Library Analytics Reports"><LibraryReports /></PremiumGuard>} />
 
                 {/* Hostel Pages */}
@@ -261,6 +225,8 @@ function App() {
                 <Route path="/student-portal/attendance/scan" element={<ScanAttendance />} />
                 <Route path="/student/dashboard" element={<StudentDashboard />} />
                 <Route path="/student-portal/dashboard" element={<StudentDashboard />} />
+                <Route path="/student/attendance" element={<StudentAttendance />} />
+                <Route path="/student-portal/attendance" element={<StudentAttendance />} />
                 <Route path="/student/profile" element={<StudentProfile />} />
                 <Route path="/student-portal/profile" element={<StudentProfile />} />
                 <Route path="/student/assignments" element={<StudentAssignments />} />
@@ -284,13 +250,15 @@ function App() {
                 <Route path="/teacher-portal/notices" element={<TeacherNotices />} />
                 <Route path="/teacher-portal/study-materials" element={<TeacherStudyMaterials />} />
                 <Route path="/teacher-portal/assignments" element={<TeacherAssignments />} />
-                <Route path="/teacher-portal/complaints" element={<TeacherComplaints />} />
-              </Routes>
-            </Layout>
+                    <Route path="/teacher-portal/complaints" element={<TeacherComplaints />} />
+                  </Routes>
+                </Suspense>
+              </Layout>
             </SocketProvider>
           </PrivateRoute>
         } />
-      </Routes>
+        </Routes>
+      </Suspense>
     </Router>
   );
 }

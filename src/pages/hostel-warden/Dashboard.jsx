@@ -168,7 +168,7 @@ const HostelWardenDashboard = () => {
               <div key={idx} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg border border-gray-100">
                 <div>
                   <h4 className="text-[13px] font-bold text-gray-800">{item.studentId?.studentName || 'Unknown'} ({item.studentId?.studentId || 'N/A'})</h4>
-                  <p className="text-[11px] text-gray-500">{item.roomId?.blockName} - {item.roomId?.roomNumber}</p>
+                  <p className="text-[11px] text-gray-500">{item.roomId?.blockName ? `${item.roomId.blockName} - ` : 'Room '}{item.roomId?.roomNumber}</p>
                 </div>
                 <div className="text-right">
                   <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${

@@ -787,7 +787,7 @@ const Profile = () => {
 
             {unlockedList.length === 0 ? (
               <p className="text-[13px] text-gray-500">
-                Core Features (Students, Teachers, Admissions, Academics, Assignments, Notices, Reports &amp; Administration) are active.
+                Core Features (Students, Teachers, Enrollment, Academics, Assignments, Notices, Reports &amp; Administration) are active.
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">

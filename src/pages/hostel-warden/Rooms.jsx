@@ -13,18 +13,14 @@ const ROOM_STATUSES = ['Available', 'Full', 'Maintenance'];
 
 const Rooms = () => {
   const [search, setSearch] = useState('');
-  const [filterBlock, setFilterBlock] = useState('All');
   const [filterType, setFilterType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [rooms, setRooms] = useState([]);
-  const [blocks, setBlocks] = useState(['All']);
   const [loading, setLoading] = useState(true);
 
   // Add Room modal
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newRoom, setNewRoom] = useState({ roomNumber: '', blockName: '', type: 'Non-AC', capacity: 2 });
-  const [blockSearch, setBlockSearch] = useState('');
-  const [showBlockDropdown, setShowBlockDropdown] = useState(false);
+  const [newRoom, setNewRoom] = useState({ roomNumber: '', type: 'Non-AC', capacity: 2 });
 
   // Edit modal
   const [showEditModal, setShowEditModal] = useState(false);
@@ -45,8 +41,6 @@ const Rooms = () => {
       const res = await axiosInstance.get('/hostel/rooms');
       const fetchedRooms = res.data.rooms || [];
       setRooms(fetchedRooms);
-      const uniqueBlocks = ['All', ...new Set(fetchedRooms.map(r => r.blockName).filter(Boolean))];
-      setBlocks(uniqueBlocks);
     } catch {
       toast.error('Failed to load rooms');
     } finally {
@@ -63,21 +57,22 @@ const Rooms = () => {
 
   // ── Filter ─────────────────────────────────────────────────────────
   const filtered = rooms.filter(r => {
-    const matchSearch = r.roomNumber?.toLowerCase().includes(search.toLowerCase()) ||
-                        r.blockName?.toLowerCase().includes(search.toLowerCase());
-    const matchBlock = filterBlock === 'All' || r.blockName === filterBlock;
+    const matchSearch = r.roomNumber?.toLowerCase().includes(search.toLowerCase());
     const matchType = filterType === 'All' || r.type === filterType;
     const matchStatus = filterStatus === 'All' || r.status === filterStatus;
-    return matchSearch && matchBlock && matchType && matchStatus;
+    return matchSearch && matchType && matchStatus;
   });
 
   // ── Export ─────────────────────────────────────────────────────────
   const handleExport = () => {
     if (rooms.length === 0) return toast.error('No rooms to export');
     const data = rooms.map(r => ({
-      'Room No': r.roomNumber, 'Block': r.blockName, 'Type': r.type,
-      'Capacity': r.capacity, 'Occupancy': r.occupancy,
-      'Available Beds': r.capacity - r.occupancy, 'Status': r.status
+      'Room No': r.roomNumber,
+      'Type': r.type,
+      'Capacity': r.capacity,
+      'Occupancy': r.occupancy,
+      'Available Beds': r.capacity - r.occupancy,
+      'Status': r.status
     }));
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
@@ -88,19 +83,17 @@ const Rooms = () => {
   // ── Add Room ───────────────────────────────────────────────────────
   const handleAddRoom = async (e) => {
     e.preventDefault();
-    const blockName = newRoom.blockName?.trim();
-    if (!blockName) return toast.error('Please select or enter a hostel block name');
+    const roomNumber = newRoom.roomNumber?.trim();
+    if (!roomNumber) return toast.error('Please enter a room number');
     try {
       await axiosInstance.post('/hostel/rooms', {
-        roomNumber: newRoom.roomNumber,
-        blockName,
+        roomNumber,
         type: newRoom.type,
-        capacity: parseInt(newRoom.capacity)
+        capacity: parseInt(newRoom.capacity, 10)
       });
-      toast.success(`Room ${newRoom.roomNumber} added to ${blockName}`);
+      toast.success(`Room ${roomNumber} added successfully`);
       setShowAddModal(false);
-      setNewRoom({ roomNumber: '', blockName: '', type: 'Non-AC', capacity: 2 });
-      setBlockSearch('');
+      setNewRoom({ roomNumber: '', type: 'Non-AC', capacity: 2 });
       fetchRooms();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Error adding room');
@@ -119,7 +112,7 @@ const Rooms = () => {
       await axiosInstance.put(`/hostel/rooms/${editRoom._id}`, {
         status: editRoom.status,
         type: editRoom.type,
-        capacity: parseInt(editRoom.capacity)
+        capacity: parseInt(editRoom.capacity, 10)
       });
       toast.success(`Room ${editRoom.roomNumber} updated`);
       setShowEditModal(false);
@@ -144,7 +137,7 @@ const Rooms = () => {
 
     const result = await Swal.fire({
       title: `Delete Room ${room.roomNumber}?`,
-      html: `You are about to delete <strong>Room ${room.roomNumber}</strong> from <strong>${room.blockName}</strong>.<br/><span style="color:#ef4444">This action cannot be undone.</span>`,
+      html: `You are about to delete <strong>Room ${room.roomNumber}</strong>.<br/><span style="color:#ef4444">This action cannot be undone.</span>`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Yes, Delete',
@@ -177,7 +170,7 @@ const Rooms = () => {
       <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-[16px] font-bold text-gray-800">Rooms & Bed Configurations</h2>
-          <p className="text-[12px] text-gray-500 mt-0.5 font-medium">Configure hostel blocks, rooms and track bed occupancy</p>
+          <p className="text-[12px] text-gray-500 mt-0.5 font-medium">Configure hostel rooms and track bed occupancy</p>
         </div>
         <div className="flex gap-3">
           <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">
@@ -215,16 +208,12 @@ const Rooms = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
           <input
             type="text"
-            placeholder="Search by room number or block..."
+            placeholder="Search by room number..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
-        <select value={filterBlock} onChange={(e) => setFilterBlock(e.target.value)}
-          className="bg-white border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
-          {blocks.map(b => <option key={b} value={b}>{b === 'All' ? 'All Blocks' : b}</option>)}
-        </select>
         <select value={filterType} onChange={(e) => setFilterType(e.target.value)}
           className="bg-white border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
           <option value="All">All Types</option>
@@ -240,13 +229,12 @@ const Rooms = () => {
       {/* Table */}
       <div className="overflow-x-auto flex-1">
         {loading ? (
-          <SkeletonLoader type="table" rows={5} cols={5} />
+          <SkeletonLoader type="table" rows={5} cols={6} />
         ) : (
-          <table className="w-full text-left border-collapse min-w-[900px]">
+          <table className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-100">
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Room No</th>
-                <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Hostel Block</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Type</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800 text-center">Beds (Occupied / Total)</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800 text-center">Availability</th>
@@ -258,7 +246,6 @@ const Rooms = () => {
               {filtered.map(item => (
                 <tr key={item._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                   <td className="py-4 px-6 text-[13px] font-bold text-gray-900">Room {item.roomNumber}</td>
-                  <td className="py-4 px-6 text-[13px] text-gray-800 font-medium">{item.blockName}</td>
                   <td className="py-4 px-6 text-[13px] text-gray-600">
                     <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${item.type === 'AC' ? 'bg-cyan-50 text-cyan-700' : 'bg-gray-100 text-gray-600'}`}>
                       {item.type}
@@ -298,7 +285,7 @@ const Rooms = () => {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="py-10 text-center text-gray-400 text-[13px]">
+                  <td colSpan="6" className="py-10 text-center text-gray-400 text-[13px]">
                     {rooms.length === 0 ? 'No rooms configured yet. Click "Add Room" to get started.' : 'No rooms match your filters.'}
                   </td>
                 </tr>
@@ -321,102 +308,18 @@ const Rooms = () => {
           <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-xl">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
               <h3 className="font-bold text-gray-800 text-[15px]">Add New Room</h3>
-              <button onClick={() => { setShowAddModal(false); setNewRoom({ roomNumber: '', blockName: '', type: 'Non-AC', capacity: 2 }); setBlockSearch(''); }} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+              <button onClick={() => { setShowAddModal(false); setNewRoom({ roomNumber: '', type: 'Non-AC', capacity: 2 }); }} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
             </div>
             <form onSubmit={handleAddRoom} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Room Number *</label>
-                  <input
-                    type="text" required
-                    value={newRoom.roomNumber}
-                    onChange={(e) => setNewRoom({ ...newRoom, roomNumber: e.target.value })}
-                    placeholder="e.g. 101"
-                    className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-                <div className="relative">
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Hostel Block *</label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      value={newRoom.blockName || blockSearch}
-                      placeholder="Type or select a block..."
-                      onFocus={() => setShowBlockDropdown(true)}
-                      onBlur={() => setTimeout(() => setShowBlockDropdown(false), 150)}
-                      onChange={(e) => {
-                        setBlockSearch(e.target.value);
-                        setNewRoom({ ...newRoom, blockName: e.target.value });
-                        setShowBlockDropdown(true);
-                      }}
-                      className="w-full p-2.5 pr-8 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-                    />
-                    {newRoom.blockName ? (
-                      <button
-                        type="button"
-                        onClick={() => { setNewRoom({ ...newRoom, blockName: '' }); setBlockSearch(''); }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-base leading-none"
-                      >×</button>
-                    ) : (
-                      <svg className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6"/></svg>
-                    )}
-                  </div>
-
-                  {/* Dropdown */}
-                  {showBlockDropdown && (
-                    <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
-                      {/* Existing blocks filtered */}
-                      {blocks.filter(b => b !== 'All' && b.toLowerCase().includes((newRoom.blockName || '').toLowerCase())).length > 0 && (
-                        <div>
-                          <p className="px-3 pt-2 pb-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Existing Blocks</p>
-                          {blocks
-                            .filter(b => b !== 'All' && b.toLowerCase().includes((newRoom.blockName || '').toLowerCase()))
-                            .map(b => (
-                              <button
-                                key={b}
-                                type="button"
-                                onMouseDown={() => {
-                                  setNewRoom({ ...newRoom, blockName: b });
-                                  setBlockSearch(b);
-                                  setShowBlockDropdown(false);
-                                }}
-                                className="w-full text-left px-4 py-2.5 text-[13px] text-gray-700 hover:bg-primary/5 hover:text-primary flex items-center gap-2.5 transition-colors"
-                              >
-                                <span className="w-6 h-6 rounded-md bg-primary/10 flex items-center justify-center text-primary text-[10px] font-bold flex-shrink-0">
-                                  {b.charAt(0).toUpperCase()}
-                                </span>
-                                {b}
-                              </button>
-                            ))}
-                        </div>
-                      )}
-
-                      {/* Create new option */}
-                      {newRoom.blockName?.trim() && !blocks.filter(b => b !== 'All').map(b => b.toLowerCase()).includes(newRoom.blockName.trim().toLowerCase()) && (
-                        <div className="border-t border-gray-100">
-                          <button
-                            type="button"
-                            onMouseDown={() => {
-                              setShowBlockDropdown(false);
-                            }}
-                            className="w-full text-left px-4 py-2.5 text-[13px] flex items-center gap-2.5 text-primary hover:bg-green-50 transition-colors"
-                          >
-                            <span className="w-6 h-6 rounded-md bg-green-100 flex items-center justify-center text-green-600 flex-shrink-0">+</span>
-                            <span>Create <strong>"{newRoom.blockName.trim()}"</strong> as new block</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Empty state */}
-                      {blocks.filter(b => b !== 'All').length === 0 && !newRoom.blockName?.trim() && (
-                        <div className="px-4 py-4 text-[12px] text-gray-400 text-center">
-                          No blocks yet. Type a name to create your first block.
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-gray-600 mb-1">Room Number *</label>
+                <input
+                  type="text" required
+                  value={newRoom.roomNumber}
+                  onChange={(e) => setNewRoom({ ...newRoom, roomNumber: e.target.value })}
+                  placeholder="e.g. 101"
+                  className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -442,7 +345,7 @@ const Rooms = () => {
               </div>
 
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => { setShowAddModal(false); setNewRoom({ roomNumber: '', blockName: '', type: 'Non-AC', capacity: 2 }); setBlockSearch(''); }}
+                <button type="button" onClick={() => { setShowAddModal(false); setNewRoom({ roomNumber: '', type: 'Non-AC', capacity: 2 }); }}
                   className="flex-1 py-2.5 border border-gray-200 rounded-lg text-[13px] font-semibold text-gray-700 hover:bg-gray-50">
                   Cancel
                 </button>
@@ -460,7 +363,7 @@ const Rooms = () => {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-xl">
             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <h3 className="font-bold text-gray-800 text-[15px]">Edit Room {editRoom.roomNumber} — {editRoom.blockName}</h3>
+              <h3 className="font-bold text-gray-800 text-[15px]">Edit Room {editRoom.roomNumber}</h3>
               <button onClick={() => { setShowEditModal(false); setEditRoom(null); }} className="text-gray-400 hover:text-gray-600 text-xl">&times;</button>
             </div>
             <form onSubmit={handleEditRoom} className="p-6 space-y-4">

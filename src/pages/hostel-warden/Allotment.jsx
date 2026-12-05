@@ -24,7 +24,7 @@ const Allotment = () => {
 
   useEffect(() => {
     if (canManage) fetchData();
-  }, [filterStatus, canManage]);
+  }, [canManage]);
 
   if (!canManage) {
     return <AccessDenied />;
@@ -33,19 +33,17 @@ const Allotment = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [allocRes, allAllocRes, studentsRes, roomsRes] = await Promise.all([
-        axiosInstance.get(`/hostel/allocations?status=${filterStatus}`),
+      const [allAllocRes, studentsRes, roomsRes] = await Promise.all([
         axiosInstance.get('/hostel/allocations?status=All'),
         axiosInstance.get('/students?limit=1000'),
         axiosInstance.get('/hostel/rooms')
       ]);
 
-      const allots = allocRes.data || [];
-      const fullAllots = allAllocRes.data || allots;
+      const fullAllots = allAllocRes.data || [];
       const allStudents = studentsRes.data.data || studentsRes.data || [];
       const allRooms = roomsRes.data.rooms || [];
 
-      setAllotments(allots);
+      setAllotments(fullAllots);
       setAllAllotments(fullAllots);
       setStudents(allStudents);
       setRooms(allRooms);
@@ -76,13 +74,14 @@ const Allotment = () => {
   const vacatedCount = allAllotments.filter(a => a.status === 'Vacated').length;
 
   // ── Filter ─────────────────────────────────────────────────────────
-  const filtered = allotments.filter(item => {
+  const filtered = allAllotments.filter(item => {
+    const matchStatus = filterStatus === 'All' || item.status === filterStatus;
     const studentName = item.studentId?.studentName?.toLowerCase() || '';
     const enrollNo = item.studentId?.studentId?.toLowerCase() || '';
     const block = item.roomId?.blockName || '';
     const matchSearch = studentName.includes(search.toLowerCase()) || enrollNo.includes(search.toLowerCase());
     const matchBlock = filterBlock === 'All' || block === filterBlock;
-    return matchSearch && matchBlock;
+    return matchStatus && matchSearch && matchBlock;
   });
 
   // ── Export ─────────────────────────────────────────────────────────
@@ -124,7 +123,7 @@ const Allotment = () => {
   const handleVacate = async (item) => {
     const result = await Swal.fire({
       title: 'Vacate Student?',
-      html: `Remove <strong>${item.studentId?.studentName}</strong> from <strong>${item.roomId?.blockName} — Room ${item.roomId?.roomNumber}</strong>?<br/><span style="color:#6b7280;font-size:13px">Room occupancy will be decremented automatically.</span>`,
+      html: `Remove <strong>${item.studentId?.studentName}</strong> from <strong>${item.roomId?.blockName ? `${item.roomId.blockName} — ` : ''}Room ${item.roomId?.roomNumber}</strong>?<br/><span style="color:#6b7280;font-size:13px">Room occupancy will be decremented automatically.</span>`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Yes, Vacate',
@@ -189,10 +188,12 @@ const Allotment = () => {
             className="w-full pl-9 pr-4 py-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
-        <select value={filterBlock} onChange={(e) => setFilterBlock(e.target.value)}
-          className="bg-white border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
-          {blocks.map(b => <option key={b} value={b}>{b === 'All' ? 'All Blocks' : b}</option>)}
-        </select>
+        {blocks.length > 1 && (
+          <select value={filterBlock} onChange={(e) => setFilterBlock(e.target.value)}
+            className="bg-white border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
+            {blocks.map(b => <option key={b} value={b}>{b === 'All' ? 'All Blocks' : b}</option>)}
+          </select>
+        )}
         <select value={filterStatus} onChange={(e) => { setFilterStatus(e.target.value); }}
           className="bg-white border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
           <option value="Active">Active Only</option>
@@ -212,7 +213,7 @@ const Allotment = () => {
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Enrollment No</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Student Name</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Course</th>
-                <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Block / Room</th>
+                <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Room</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Allotment Date</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800 text-center">Status</th>
                 <th className="py-4 px-6 text-[12px] font-bold text-gray-800">Actions</th>
@@ -225,8 +226,10 @@ const Allotment = () => {
                   <td className="py-4 px-6 text-[13px] text-gray-800 font-bold">{item.studentId?.studentName || 'Unknown'}</td>
                   <td className="py-4 px-6 text-[13px] text-gray-600">{item.studentId?.course || 'N/A'}</td>
                   <td className="py-4 px-6 text-[13px] font-medium text-gray-700">
-                    <span className="bg-primary/5 text-primary px-2 py-0.5 rounded font-semibold text-[12px]">{item.roomId?.blockName}</span>
-                    <span className="text-gray-500 ml-1.5">Room {item.roomId?.roomNumber}</span>
+                    {item.roomId?.blockName && (
+                      <span className="bg-primary/5 text-primary px-2 py-0.5 rounded font-semibold text-[12px] mr-1.5">{item.roomId.blockName}</span>
+                    )}
+                    <span className="text-gray-700 font-semibold">Room {item.roomId?.roomNumber || 'N/A'}</span>
                   </td>
                   <td className="py-4 px-6 text-[13px] text-gray-500">
                     {item.allotmentDate ? new Date(item.allotmentDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
@@ -333,7 +336,7 @@ const Allotment = () => {
                     <option value="">Select a room...</option>
                     {availableRooms.map(r => (
                       <option key={r._id} value={r._id}>
-                        {r.blockName} — Room {r.roomNumber} · {r.type} · {r.capacity - r.occupancy} bed{r.capacity - r.occupancy !== 1 ? 's' : ''} free
+                        {r.blockName ? `${r.blockName} — ` : ''}Room {r.roomNumber} · {r.type} · {r.capacity - r.occupancy} bed{r.capacity - r.occupancy !== 1 ? 's' : ''} free
                       </option>
                     ))}
                   </select>

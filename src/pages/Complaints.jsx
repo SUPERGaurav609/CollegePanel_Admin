@@ -20,11 +20,32 @@ const Complaints = () => {
   const [filters, setFilters] = useState({
     status: 'All',
     category: 'All',
+    department: 'All',
     priority: 'All',
     search: ''
   });
+  const [departmentsList, setDepartmentsList] = useState([
+    'Academics', 'IT', 'Maintenance', 'Hostel', 'Mess', 'Library', 'Transport'
+  ]);
+  const [scopedDepartment, setScopedDepartment] = useState(null);
   const [adminReplyText, setAdminReplyText] = useState('');
   const searchTimeout = useRef(null);
+
+  useEffect(() => {
+    Promise.all([
+      axiosInstance.get('/academics/departments').catch(() => ({ data: [] })),
+      axiosInstance.get('/academics/courses').catch(() => ({ data: [] }))
+    ]).then(([deptRes, courseRes]) => {
+      const dNames = (Array.isArray(deptRes.data) ? deptRes.data : (deptRes.data?.data || [])).map(d => d.name).filter(Boolean);
+      const cNames = (Array.isArray(courseRes.data) ? courseRes.data : (courseRes.data?.data || [])).flatMap(c => [c.department, c.name]).filter(Boolean);
+      const merged = Array.from(new Set([
+        ...dNames,
+        ...cNames,
+        'Academics', 'IT', 'Maintenance', 'Hostel', 'Mess', 'Library', 'Transport'
+      ]));
+      setDepartmentsList(merged);
+    });
+  }, []);
 
   useEffect(() => {
     fetchComplaints();
@@ -38,11 +59,13 @@ const Complaints = () => {
         limit: pagination.limit,
         status: filters.status === 'All' ? '' : filters.status,
         category: filters.category === 'All' ? '' : filters.category,
+        department: filters.department === 'All' ? '' : filters.department,
         priority: filters.priority === 'All' ? '' : filters.priority,
         search: filters.search
       };
       const res = await axiosInstance.get('/complaints', { params });
       setComplaints(res.data.data || []);
+      setScopedDepartment(res.data.scopedDepartment || null);
       setPagination(prev => ({
         ...prev,
         total: res.data.total || 0,
@@ -178,6 +201,11 @@ const Complaints = () => {
           <p className="text-[13px] text-gray-500 mt-1">
             {selectedComplaint ? 'Complaints > View Details' : 'Complaints > All Complaints'}
           </p>
+          {scopedDepartment && (
+            <span className="inline-block mt-1.5 text-[11px] font-bold bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-md border border-indigo-100">
+              Department Scope: {scopedDepartment}
+            </span>
+          )}
         </div>
       </div>
 
@@ -224,6 +252,18 @@ const Complaints = () => {
                   <option value="Food">Food</option>
                   <option value="Other">Other</option>
                 </select>
+                {!scopedDepartment && (
+                  <select
+                    value={filters.department}
+                    onChange={(e) => handleFilterChange('department', e.target.value)}
+                    className="w-full bg-[#F9FAFB] border border-gray-200 text-gray-700 py-2 px-3 rounded-lg text-[12px] sm:text-[13px] font-medium focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All">All Departments</option>
+                    {departmentsList.map((dept) => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                )}
                 <select 
                   value={filters.priority}
                   onChange={(e) => handleFilterChange('priority', e.target.value)}
@@ -259,8 +299,22 @@ const Complaints = () => {
                     <tr key={comp._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                       <td className="py-4 px-6 text-[13px] font-bold text-primary">{comp.complaintId || comp._id}</td>
                       <td className="py-4 px-6 text-[13px] font-medium text-sidebar">{comp.subject}</td>
-                      <td className="py-4 px-6 text-[13px] font-medium text-gray-600">{getCategoryIcon(comp.category)} {comp.category}</td>
-                      <td className="py-4 px-6 text-[13px] font-medium text-gray-600">{comp.submittedBy}</td>
+                      <td className="py-4 px-6 text-[13px] font-medium text-gray-600">
+                        <div>{getCategoryIcon(comp.category)} {comp.category}</div>
+                        {(comp.targetDepartment || comp.department) && (
+                          <div className="text-[11px] text-indigo-600 font-semibold mt-0.5">
+                            Dept: {comp.targetDepartment || comp.department}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-4 px-6 text-[13px] font-medium text-gray-600">
+                        <div className="font-semibold text-gray-800">{comp.submittedBy}</div>
+                        {(comp.course || comp.branch) && (
+                          <div className="text-[11px] text-gray-400">
+                            {[comp.course, comp.branch].filter(Boolean).join(' • ')}
+                          </div>
+                        )}
+                      </td>
                       <td className="py-4 px-6">
                         <span className={`px-2 py-1 rounded text-[11px] font-bold ${getPriorityColor(comp.priority)}`}>
                           {comp.priority}
@@ -353,11 +407,26 @@ const Complaints = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 sm:gap-y-6">
                   <div>
                     <div className="text-[12px] font-semibold text-gray-400 mb-1">Submitted By</div>
-                    <div className="text-[14px] font-medium text-sidebar">{selectedComplaint.submittedBy}</div>
+                    <div className="text-[14px] font-medium text-sidebar">
+                      {selectedComplaint.submittedBy}
+                      {selectedComplaint.studentCode ? ` (${selectedComplaint.studentCode})` : ''}
+                    </div>
+                    {(selectedComplaint.course || selectedComplaint.branch || selectedComplaint.semester) && (
+                      <div className="text-[12px] text-indigo-600 font-medium mt-0.5">
+                        {[selectedComplaint.course, selectedComplaint.branch, selectedComplaint.semester].filter(Boolean).join(' • ')}
+                      </div>
+                    )}
                   </div>
                   <div>
-                    <div className="text-[12px] font-semibold text-gray-400 mb-1">Category</div>
-                    <div className="text-[14px] font-medium text-sidebar">{selectedComplaint.category}</div>
+                    <div className="text-[12px] font-semibold text-gray-400 mb-1">Category & Target Dept</div>
+                    <div className="text-[14px] font-medium text-sidebar">
+                      {selectedComplaint.category}
+                      {(selectedComplaint.targetDepartment || selectedComplaint.department) && (
+                        <span className="ml-2 text-[12px] text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded font-semibold">
+                          {selectedComplaint.targetDepartment || selectedComplaint.department}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <div className="text-[12px] font-semibold text-gray-400 mb-1">Priority</div>
@@ -383,7 +452,9 @@ const Complaints = () => {
                   </div>
                   {selectedComplaint.adminReply && (
                     <div className="col-span-2">
-                      <div className="text-[12px] font-semibold text-gray-400 mb-1">Admin Reply</div>
+                      <div className="text-[12px] font-semibold text-gray-400 mb-1">
+                        Reply{selectedComplaint.updatedByName ? ` by ${selectedComplaint.updatedByName}${selectedComplaint.updatedByRole ? ` (${selectedComplaint.updatedByRole})` : ''}` : ''}
+                      </div>
                       <div className="text-[14px] font-medium text-gray-700 leading-relaxed bg-green-50 p-4 border border-green-100 rounded-lg mt-2">
                         {selectedComplaint.adminReply}
                       </div>

@@ -1,5 +1,9 @@
-import { useState, useEffect } from 'react';
-import { Download, CalendarCheck, Save, History, Clock, QrCode, X, MapPin, Shield, ShieldCheck, Navigation, Locate, Loader2 } from 'lucide-react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  Download, CalendarCheck, Save, History, Clock, QrCode, X, MapPin, Shield,
+  ShieldCheck, Navigation, Locate, Loader2, Users, BarChart3, Filter, RotateCcw,
+  FileSpreadsheet, Search, Eye, CheckCircle2, AlertTriangle
+} from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import axiosInstance from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
@@ -20,9 +24,40 @@ const Attendance = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // History State
+  // History & Student Performance Report State
+  const [historySubView, setHistorySubView] = useState('students'); // 'students' | 'sessions'
+  const [reportFilters, setReportFilters] = useState({
+    department: 'All Departments',
+    branch: 'All Branches',
+    year: 'All Years',
+    semester: 'All Semesters',
+    subject: 'All Subjects',
+    session: 'All Sessions',
+    startDate: '',
+    endDate: '',
+    performance: 'All', // 'All' | 'Good' | 'Low' | 'NoData'
+    search: ''
+  });
+  const [reportFilterOptions, setReportFilterOptions] = useState({
+    departments: [],
+    branches: [],
+    years: [],
+    semesters: [],
+    subjects: [],
+    sessions: []
+  });
+  const [reportSummary, setReportSummary] = useState({
+    totalStudents: 0,
+    totalSessionsConducted: 0,
+    averageAttendance: 0,
+    above75Count: 0,
+    below75Count: 0,
+    noDataCount: 0
+  });
+  const [studentPerformanceList, setStudentPerformanceList] = useState([]);
   const [historyRecords, setHistoryRecords] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [modalSubjectFilter, setModalSubjectFilter] = useState('All');
 
   // QR State & Socket
   const [showQRModal, setShowQRModal] = useState(false);
@@ -81,15 +116,70 @@ const Attendance = () => {
     }
   }, [selectedClass, classesList]);
 
+  const fetchHistoryReport = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      const params = {};
+      if (reportFilters.department !== 'All Departments') params.department = reportFilters.department;
+      if (reportFilters.branch !== 'All Branches') params.branch = reportFilters.branch;
+      if (reportFilters.year !== 'All Years') params.year = reportFilters.year;
+      if (reportFilters.semester !== 'All Semesters') params.semester = reportFilters.semester;
+      if (reportFilters.subject !== 'All Subjects') params.subject = reportFilters.subject;
+      if (reportFilters.session !== 'All Sessions') params.session = reportFilters.session;
+      if (reportFilters.startDate) params.startDate = reportFilters.startDate;
+      if (reportFilters.endDate) params.endDate = reportFilters.endDate;
+      if (reportFilters.search.trim()) params.search = reportFilters.search.trim();
+
+      const res = await axiosInstance.get('/teacher-portal/attendance/report', { params });
+      setReportFilterOptions(res.data?.filterOptions || {
+        departments: [],
+        branches: [],
+        years: [],
+        semesters: [],
+        subjects: [],
+        sessions: []
+      });
+      setReportSummary(res.data?.summary || {
+        totalStudents: 0,
+        totalSessionsConducted: 0,
+        averageAttendance: 0,
+        above75Count: 0,
+        below75Count: 0,
+        noDataCount: 0
+      });
+      setStudentPerformanceList(res.data?.studentPerformance || []);
+      setHistoryRecords(res.data?.sessionLogs || []);
+    } catch (error) {
+      toast.error('Failed to load attendance performance report');
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [
+    reportFilters.department,
+    reportFilters.branch,
+    reportFilters.year,
+    reportFilters.semester,
+    reportFilters.subject,
+    reportFilters.session,
+    reportFilters.startDate,
+    reportFilters.endDate,
+    reportFilters.search
+  ]);
+
   useEffect(() => {
-    if (selectedClass) {
-      if (activeTab === 'mark') {
-        fetchClassData();
-      } else {
-        fetchHistoryData();
-      }
+    if (activeTab === 'mark' && selectedClass) {
+      fetchClassData();
     }
   }, [selectedClass, attendanceDate, activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'history') {
+      const timer = setTimeout(() => {
+        fetchHistoryReport();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [activeTab, fetchHistoryReport]);
 
   const fetchClassData = async () => {
     setLoading(true);
@@ -117,19 +207,15 @@ const Attendance = () => {
     }
   };
 
-  const fetchHistoryData = async () => {
-    setLoadingHistory(true);
-    try {
-      const res = await axiosInstance.get(`/teacher-portal/class/${selectedClass}/attendance/history`);
-      setHistoryRecords(res.data || []);
-    } catch (error) {
-      toast.error('Failed to load attendance history');
-    } finally {
-      setLoadingHistory(false);
-    }
-  };
-
   const handleViewStudentHistory = async (student) => {
+    setModalSubjectFilter('All');
+    if (student?.subjectBreakdown || student?.dateLogs) {
+      setSelectedStudentInfo(student);
+      setStudentHistoryData(student.dateLogs || []);
+      setShowStudentModal(true);
+      setStudentHistoryLoading(false);
+      return;
+    }
     if (!selectedClass) return;
     setSelectedStudentInfo(student);
     setShowStudentModal(true);
@@ -142,6 +228,72 @@ const Attendance = () => {
     } finally {
       setStudentHistoryLoading(false);
     }
+  };
+
+  const filteredStudentPerformance = useMemo(() => {
+    return studentPerformanceList.filter((st) => {
+      if (reportFilters.performance === 'Good') return st.total > 0 && st.percentage >= 75;
+      if (reportFilters.performance === 'Low') return st.total > 0 && st.percentage < 75;
+      if (reportFilters.performance === 'NoData') return st.total === 0;
+      return true;
+    });
+  }, [studentPerformanceList, reportFilters.performance]);
+
+  const handleResetReportFilters = () => {
+    setReportFilters({
+      department: 'All Departments',
+      branch: 'All Branches',
+      year: 'All Years',
+      semester: 'All Semesters',
+      subject: 'All Subjects',
+      session: 'All Sessions',
+      startDate: '',
+      endDate: '',
+      performance: 'All',
+      search: ''
+    });
+  };
+
+  const handleExportReportCSV = () => {
+    if (!filteredStudentPerformance.length) {
+      toast.error('No student attendance records to export');
+      return;
+    }
+    const headers = [
+      'Student ID', 'Roll No', 'Student Name', 'Course/Department', 'Branch', 'Year',
+      'Semester', 'Session', 'Present', 'Absent', 'Late', 'Total Lectures', 'Attendance %', 'Subject Summary'
+    ];
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = filteredStudentPerformance.map((st) => {
+      const subjectSummary = (st.subjectBreakdown || [])
+        .map((sub) => `${sub.subjectName}: ${sub.present + sub.late}/${sub.total} (${sub.percentage}%)`)
+        .join(' | ');
+      return [
+        st.studentId,
+        st.rollNo || '-',
+        st.studentName,
+        st.course || '-',
+        st.branch || '-',
+        st.year || '-',
+        st.semester || '-',
+        st.session || '-',
+        st.present,
+        st.absent,
+        st.late,
+        st.total,
+        `${st.percentage}%`,
+        subjectSummary || '-'
+      ].map(escapeCell).join(',');
+    });
+    const csv = '\uFEFF' + [headers.map(escapeCell).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Student_Attendance_Report_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Attendance report exported to CSV');
   };
 
   const handleSaveAttendance = async () => {
@@ -367,9 +519,33 @@ const Attendance = () => {
             <CalendarCheck size={24} className="text-primary" />
             Class Attendance
           </h1>
-          <p className="text-[13px] text-gray-500 font-medium mt-1">Manage and view student attendance.</p>
+          <p className="text-[13px] text-gray-500 font-medium mt-1">
+            {activeTab === 'mark'
+              ? 'Mark daily student attendance, generate class QR, or configure classroom geo-fence.'
+              : 'Analyze student attendance performance across subjects, years, departments, and sessions.'}
+          </p>
         </div>
-        <ClassSelector selectedClass={selectedClass} setSelectedClass={setSelectedClass} setClassesList={setClassesList} />
+        {activeTab === 'mark' ? (
+          <ClassSelector selectedClass={selectedClass} setSelectedClass={setSelectedClass} setClassesList={setClassesList} />
+        ) : (
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={handleResetReportFilters}
+              className="px-3.5 py-2 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            >
+              <RotateCcw size={14} /> Reset Filters
+            </button>
+            <button
+              type="button"
+              onClick={handleExportReportCSV}
+              disabled={filteredStudentPerformance.length === 0}
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors disabled:opacity-50"
+            >
+              <FileSpreadsheet size={15} /> Export Report CSV
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -384,7 +560,7 @@ const Attendance = () => {
           onClick={() => setActiveTab('history')} 
           className={`px-6 py-3 text-sm font-bold border-b-2 flex items-center gap-2 transition-colors ${activeTab === 'history' ? 'border-primary text-primary bg-primary/5' : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
         >
-          <History size={18} /> Attendance History
+          <History size={18} /> Attendance History &amp; Performance
         </button>
       </div>
 
@@ -495,29 +671,343 @@ const Attendance = () => {
             )}
           </>
         ) : (
-          <div className="p-6">
-            {loadingHistory ? (
-              <SkeletonLoader type="card" count={3} />
-            ) : !selectedClass ? (
-              <div className="flex flex-col items-center justify-center h-[300px] text-gray-400">
-                <History size={48} className="mb-4 opacity-20" />
-                <p>Please select a class to view history.</p>
+          <div className="p-5 md:p-6 space-y-6">
+            {/* Multi-dimensional Dynamic Filter Bar */}
+            <div className="bg-gray-50/70 border border-gray-200/80 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-gray-700 uppercase tracking-wider">
+                  <Filter size={14} className="text-primary" />
+                  <span>Filter Attendance Report</span>
+                </div>
+                <div className="flex items-center gap-1.5 bg-white p-1 rounded-lg border border-gray-200">
+                  <button
+                    type="button"
+                    onClick={() => setHistorySubView('students')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                      historySubView === 'students' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Users size={14} /> Student Performance ({filteredStudentPerformance.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHistorySubView('sessions')}
+                    className={`px-3 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                      historySubView === 'sessions' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Clock size={14} /> Date-wise Logs ({historyRecords.length})
+                  </button>
+                </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Course / Department</label>
+                  <select
+                    value={reportFilters.department}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, department: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All Departments">All Departments</option>
+                    {reportFilterOptions.departments.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Branch</label>
+                  <select
+                    value={reportFilters.branch}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, branch: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All Branches">All Branches</option>
+                    {reportFilterOptions.branches.map((b) => (
+                      <option key={b} value={b}>{b}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Year</label>
+                  <select
+                    value={reportFilters.year}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, year: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All Years">All Years</option>
+                    {reportFilterOptions.years.map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Semester</label>
+                  <select
+                    value={reportFilters.semester}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, semester: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All Semesters">All Semesters</option>
+                    {reportFilterOptions.semesters.map((s) => (
+                      <option key={s} value={s}>Semester {s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Subject</label>
+                  <select
+                    value={reportFilters.subject}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, subject: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All Subjects">All Subjects</option>
+                    {reportFilterOptions.subjects.map((sub) => (
+                      <option key={`${sub.name}-${sub.code}`} value={sub.name}>
+                        {sub.name}{sub.code ? ` (${sub.code})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Session</label>
+                  <select
+                    value={reportFilters.session}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, session: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All Sessions">All Sessions</option>
+                    {reportFilterOptions.sessions.map((ses) => (
+                      <option key={ses} value={ses}>{ses}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">From Date</label>
+                  <input
+                    type="date"
+                    value={reportFilters.startDate}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, startDate: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">To Date</label>
+                  <input
+                    type="date"
+                    value={reportFilters.endDate}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, endDate: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Performance</label>
+                  <select
+                    value={reportFilters.performance}
+                    onChange={(e) => setReportFilters((prev) => ({ ...prev, performance: e.target.value }))}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs font-semibold text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All">All Students</option>
+                    <option value="Good">75% &amp; Above (Good)</option>
+                    <option value="Low">Below 75% (Shortage)</option>
+                    <option value="NoData">No Records Yet</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Search Student</label>
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={reportFilters.search}
+                      onChange={(e) => setReportFilters((prev) => ({ ...prev, search: e.target.value }))}
+                      placeholder="Name, ID, Roll No..."
+                      className="w-full border border-gray-200 rounded-lg pl-8 pr-3 py-2 text-xs font-medium text-gray-700 bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className="p-4 rounded-xl border border-gray-100 bg-blue-50/40">
+                <p className="text-[11px] font-bold text-blue-600 uppercase">Total Students</p>
+                <p className="text-2xl font-black text-gray-800 mt-1">{reportSummary.totalStudents}</p>
+              </div>
+              <div className="p-4 rounded-xl border border-gray-100 bg-indigo-50/40">
+                <p className="text-[11px] font-bold text-indigo-600 uppercase">Lectures Conducted</p>
+                <p className="text-2xl font-black text-gray-800 mt-1">{reportSummary.totalSessionsConducted}</p>
+              </div>
+              <div className="p-4 rounded-xl border border-gray-100 bg-emerald-50/40">
+                <p className="text-[11px] font-bold text-emerald-700 uppercase">Avg. Attendance</p>
+                <p className="text-2xl font-black text-emerald-700 mt-1">{reportSummary.averageAttendance}%</p>
+              </div>
+              <div className="p-4 rounded-xl border border-gray-100 bg-green-50/50">
+                <p className="text-[11px] font-bold text-green-700 uppercase flex items-center gap-1">
+                  <CheckCircle2 size={12} /> 75%+ Eligible
+                </p>
+                <p className="text-2xl font-black text-green-700 mt-1">{reportSummary.above75Count}</p>
+              </div>
+              <div className="p-4 rounded-xl border border-gray-100 bg-red-50/50 col-span-2 sm:col-span-1">
+                <p className="text-[11px] font-bold text-red-600 uppercase flex items-center gap-1">
+                  <AlertTriangle size={12} /> &lt;75% Shortage
+                </p>
+                <p className="text-2xl font-black text-red-600 mt-1">{reportSummary.below75Count}</p>
+              </div>
+            </div>
+
+            {/* Content Area */}
+            {loadingHistory ? (
+              <SkeletonLoader type="table" rows={6} cols={5} />
+            ) : historySubView === 'students' ? (
+              filteredStudentPerformance.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-[260px] text-gray-400 border border-dashed border-gray-200 rounded-xl">
+                  <BarChart3 size={44} className="mb-3 opacity-25" />
+                  <p className="text-sm font-semibold text-gray-500">No student attendance records match these filters.</p>
+                  <p className="text-xs text-gray-400 mt-1">Try adjusting Department, Branch, Year, Subject, or Date filters.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto border border-gray-100 rounded-xl">
+                  <table className="w-full text-left border-collapse min-w-[920px]">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-100">
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase">Roll / ID</th>
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase">Student</th>
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase">Course / Branch / Year</th>
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase">Subject Breakdown</th>
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase text-center">P / A / L</th>
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase">Performance %</th>
+                        <th className="py-3.5 px-4 text-[11px] font-bold text-gray-500 uppercase text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredStudentPerformance.map((st) => {
+                        const pctColor =
+                          st.total === 0
+                            ? 'bg-gray-100 text-gray-600'
+                            : st.percentage >= 75
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : st.percentage >= 50
+                            ? 'bg-amber-100 text-amber-700'
+                            : 'bg-red-100 text-red-700';
+                        const barColor =
+                          st.total === 0
+                            ? 'bg-gray-300'
+                            : st.percentage >= 75
+                            ? 'bg-emerald-500'
+                            : st.percentage >= 50
+                            ? 'bg-amber-500'
+                            : 'bg-red-500';
+                        return (
+                          <tr key={st._id} className="border-b border-gray-50 hover:bg-gray-50/60 transition-colors">
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span className="text-xs font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md font-mono">
+                                {st.studentId || st.rollNo || 'N/A'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <p className="text-sm font-bold text-gray-800">{st.studentName}</p>
+                              <p className="text-[11px] text-gray-400 font-medium">{st.phone || st.email || '-'}</p>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <p className="text-xs font-bold text-gray-700">
+                                {st.course || '-'} {st.branch ? `• ${st.branch}` : ''}
+                              </p>
+                              <p className="text-[11px] text-gray-500 font-medium mt-0.5">
+                                {st.year || '-'} {st.semester ? `• ${st.semester}` : ''} {st.session ? `• ${st.session}` : ''}
+                              </p>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              {st.subjectBreakdown && st.subjectBreakdown.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5 max-w-[260px]">
+                                  {st.subjectBreakdown.map((sub) => (
+                                    <span
+                                      key={sub.classId}
+                                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                                        sub.percentage >= 75
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : sub.percentage >= 50
+                                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                          : 'bg-red-50 text-red-700 border-red-200'
+                                      }`}
+                                    >
+                                      {sub.subjectName}: {sub.present + sub.late}/{sub.total} ({sub.percentage}%)
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-gray-400 italic">No marked lectures</span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold">
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">{st.present}P</span>
+                                <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700">{st.absent}A</span>
+                                <span className="px-1.5 py-0.5 rounded bg-orange-50 text-orange-700">{st.late}L</span>
+                              </div>
+                              <p className="text-[10px] text-gray-400 mt-1 font-semibold">Total: {st.total}</p>
+                            </td>
+                            <td className="py-3.5 px-4 min-w-[140px]">
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-black ${pctColor}`}>
+                                  {st.total > 0 ? `${st.percentage}%` : 'No Data'}
+                                </span>
+                              </div>
+                              <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                                <div className={`h-full rounded-full ${barColor}`} style={{ width: `${st.percentage}%` }} />
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleViewStudentHistory(st)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition-colors"
+                              >
+                                <Eye size={14} /> Full History
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )
             ) : historyRecords.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-[300px] text-gray-400">
-                <p>No past attendance records found.</p>
+              <div className="flex flex-col items-center justify-center h-[260px] text-gray-400 border border-dashed border-gray-200 rounded-xl">
+                <Clock size={44} className="mb-3 opacity-25" />
+                <p className="text-sm font-semibold text-gray-500">No lecture attendance logs found for these filters.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {historyRecords.map(record => (
-                  <div key={record._id} className="border border-gray-100 rounded-xl p-5 hover:shadow-md transition-shadow relative">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="bg-primary/10 text-primary p-2.5 rounded-lg">
-                        <Clock size={20} />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-gray-800 text-[15px]">{new Date(record.date).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}</h4>
-                        <p className="text-[12px] font-semibold text-gray-500">Total Students: {record.total}</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {historyRecords.map((record) => (
+                  <div key={record._id} className="border border-gray-100 rounded-xl p-5 hover:shadow-md transition-shadow relative bg-white">
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-primary/10 text-primary p-2.5 rounded-lg shrink-0">
+                          <Clock size={18} />
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="font-bold text-gray-800 text-[14px]">
+                            {new Date(record.date).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+                          </h4>
+                          <p className="text-[11px] font-bold text-primary truncate">
+                            {record.subjectName} {record.subjectCode ? `(${record.subjectCode})` : ''}
+                          </p>
+                          <p className="text-[11px] text-gray-500 font-medium">
+                            {record.department || '-'} • {record.courseName || '-'} • Sem {record.semester}
+                          </p>
+                        </div>
                       </div>
                     </div>
                     <div className="grid grid-cols-3 gap-2 mt-4 text-center">
@@ -534,25 +1024,33 @@ const Attendance = () => {
                         <p className="text-orange-600 text-[10px] font-bold uppercase">Late</p>
                       </div>
                     </div>
-                    <div className="mt-4 pt-4 border-t border-gray-50 flex justify-end gap-3">
-                      <button 
-                        onClick={() => {
-                          setSelectedDateRecord(record);
-                          setShowDateModal(true);
-                        }}
-                        className="text-primary text-[12px] font-bold hover:underline"
-                      >
-                        View Students
-                      </button>
-                      <button 
-                        onClick={() => {
-                          setAttendanceDate(new Date(record.date).toISOString().split('T')[0]);
-                          setActiveTab('mark');
-                        }}
-                        className="text-gray-500 text-[12px] font-bold hover:text-gray-700 hover:underline"
-                      >
-                        Edit
-                      </button>
+                    <div className="mt-4 pt-3 border-t border-gray-50 flex justify-between items-center">
+                      <span className="text-[11px] font-semibold text-gray-400">Total: {record.total} students</span>
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedDateRecord(record);
+                            setShowDateModal(true);
+                          }}
+                          className="text-primary text-[12px] font-bold hover:underline"
+                        >
+                          View Students
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (record.classId) setSelectedClass(String(record.classId));
+                            const d = new Date(record.date);
+                            const localDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                            setAttendanceDate(localDateStr);
+                            setActiveTab('mark');
+                          }}
+                          className="text-gray-500 text-[12px] font-bold hover:text-gray-700 hover:underline"
+                        >
+                          Edit
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -696,71 +1194,150 @@ const Attendance = () => {
         </div>
       )}
 
-      {/* Single Student History Modal */}
+      {/* Single Student History & Performance Modal */}
       {showStudentModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden relative flex flex-col max-h-[80vh]">
+          <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden relative flex flex-col max-h-[85vh]">
             <div className="bg-primary p-6 text-white shrink-0">
               <button onClick={() => setShowStudentModal(false)} className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors">
                 <X size={24} />
               </button>
-              <div className="flex items-center gap-3 mb-2">
+              <div className="flex items-center gap-3 mb-1.5">
                 <History size={24} />
-                <h2 className="text-xl font-black truncate">{selectedStudentInfo?.studentName}'s History</h2>
+                <h2 className="text-xl font-black truncate">{selectedStudentInfo?.studentName} — Attendance Performance</h2>
               </div>
-              <p className="text-primary-50 text-sm">Attendance records for this class</p>
+              <p className="text-emerald-100 text-xs font-medium">
+                {selectedStudentInfo?.studentId ? `${selectedStudentInfo.studentId} • ` : ''}
+                {selectedStudentInfo?.course || ''}
+                {selectedStudentInfo?.branch ? ` • ${selectedStudentInfo.branch}` : ''}
+                {selectedStudentInfo?.year ? ` • ${selectedStudentInfo.year}` : ''}
+                {selectedStudentInfo?.semester ? ` • ${selectedStudentInfo.semester}` : ''}
+                {selectedStudentInfo?.session ? ` • ${selectedStudentInfo.session}` : ''}
+              </p>
             </div>
             
-            <div className="p-6 overflow-y-auto flex-1">
+            <div className="p-6 overflow-y-auto flex-1 space-y-5">
               {studentHistoryLoading ? (
                 <div className="flex flex-col items-center justify-center py-10">
                   <Loader2 size={32} className="text-primary animate-spin mb-3" />
                   <p className="text-gray-500 text-sm font-medium">Fetching records...</p>
                 </div>
-              ) : studentHistoryData.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 text-gray-400">
-                  <History size={40} className="mb-3 opacity-20" />
-                  <p className="text-sm font-medium">No attendance records found.</p>
-                </div>
               ) : (
-                <div className="space-y-4">
-                  {/* Summary Stats */}
-                  <div className="grid grid-cols-3 gap-2 mb-6 text-center">
-                    <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
-                      <p className="text-emerald-700 font-black text-xl">{studentHistoryData.filter(d => d.status === 'Present').length}</p>
-                      <p className="text-emerald-600 text-[10px] font-bold uppercase mt-1">Present</p>
-                    </div>
-                    <div className="bg-red-50 border border-red-100 rounded-xl p-3">
-                      <p className="text-red-700 font-black text-xl">{studentHistoryData.filter(d => d.status === 'Absent').length}</p>
-                      <p className="text-red-600 text-[10px] font-bold uppercase mt-1">Absent</p>
-                    </div>
-                    <div className="bg-orange-50 border border-orange-100 rounded-xl p-3">
-                      <p className="text-orange-700 font-black text-xl">{studentHistoryData.filter(d => d.status === 'Late').length}</p>
-                      <p className="text-orange-600 text-[10px] font-bold uppercase mt-1">Late</p>
-                    </div>
-                  </div>
-                  
-                  {/* List of dates */}
-                  <div className="space-y-2">
-                    {studentHistoryData.map((record, idx) => (
-                      <div key={idx} className="flex justify-between items-center p-3 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <CalendarCheck size={16} className="text-gray-400" />
-                          <span className="text-sm font-bold text-gray-700">
-                            {new Date(record.date).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
-                          </span>
+                <>
+                  {/* Overall Summary Stats */}
+                  {(() => {
+                    const visibleRecords = modalSubjectFilter === 'All'
+                      ? studentHistoryData
+                      : studentHistoryData.filter((d) => d.subjectName === modalSubjectFilter);
+                    const pCount = visibleRecords.filter((d) => d.status === 'Present').length;
+                    const aCount = visibleRecords.filter((d) => d.status === 'Absent').length;
+                    const lCount = visibleRecords.filter((d) => d.status === 'Late').length;
+                    const totalCount = visibleRecords.length;
+                    const pct = totalCount > 0 ? Math.round(((pCount + lCount) / totalCount) * 100) : 0;
+
+                    return (
+                      <div className="space-y-5">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-3">
+                            <p className="text-emerald-700 font-black text-xl">{pCount}</p>
+                            <p className="text-emerald-600 text-[10px] font-bold uppercase mt-1">Present</p>
+                          </div>
+                          <div className="bg-red-50 border border-red-100 rounded-xl p-3">
+                            <p className="text-red-700 font-black text-xl">{aCount}</p>
+                            <p className="text-red-600 text-[10px] font-bold uppercase mt-1">Absent</p>
+                          </div>
+                          <div className="bg-orange-50 border border-orange-100 rounded-xl p-3">
+                            <p className="text-orange-700 font-black text-xl">{lCount}</p>
+                            <p className="text-orange-600 text-[10px] font-bold uppercase mt-1">Late</p>
+                          </div>
+                          <div className="bg-blue-50 border border-blue-100 rounded-xl p-3">
+                            <p className="text-blue-700 font-black text-xl">{pct}%</p>
+                            <p className="text-blue-600 text-[10px] font-bold uppercase mt-1">Attendance ({totalCount})</p>
+                          </div>
                         </div>
-                        <span className={`text-[11px] font-black px-2.5 py-1 rounded-md uppercase tracking-wider ${
-                          record.status === 'Present' ? 'bg-emerald-100 text-emerald-700' :
-                          record.status === 'Absent' ? 'bg-red-100 text-red-700' :
-                          'bg-orange-100 text-orange-700'
-                        }`}>
-                          {record.status}
-                        </span>
+
+                        {/* Subject-wise Breakdown if available */}
+                        {selectedStudentInfo?.subjectBreakdown && selectedStudentInfo.subjectBreakdown.length > 0 && (
+                          <div className="bg-gray-50/70 border border-gray-100 rounded-xl p-4 space-y-2.5">
+                            <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Subject-wise Performance</h4>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                              {selectedStudentInfo.subjectBreakdown.map((sub) => (
+                                <div key={sub.classId} className="bg-white border border-gray-100 rounded-lg p-3">
+                                  <div className="flex justify-between items-center text-xs font-bold text-gray-800 mb-1.5">
+                                    <span className="truncate">{sub.subjectName} {sub.subjectCode ? `(${sub.subjectCode})` : ''}</span>
+                                    <span className={sub.percentage >= 75 ? 'text-emerald-600' : sub.percentage >= 50 ? 'text-amber-600' : 'text-red-600'}>
+                                      {sub.percentage}%
+                                    </span>
+                                  </div>
+                                  <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-1.5">
+                                    <div
+                                      className={`h-full rounded-full ${sub.percentage >= 75 ? 'bg-emerald-500' : sub.percentage >= 50 ? 'bg-amber-500' : 'bg-red-500'}`}
+                                      style={{ width: `${sub.percentage}%` }}
+                                    />
+                                  </div>
+                                  <p className="text-[10px] text-gray-500 font-semibold">
+                                    {sub.present}P • {sub.absent}A • {sub.late}L (Total {sub.total})
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Filter logs by Subject if multiple subjects */}
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider">Date-wise Log</h4>
+                          {selectedStudentInfo?.subjectBreakdown && selectedStudentInfo.subjectBreakdown.length > 1 && (
+                            <select
+                              value={modalSubjectFilter}
+                              onChange={(e) => setModalSubjectFilter(e.target.value)}
+                              className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-700 bg-white"
+                            >
+                              <option value="All">All Subjects</option>
+                              {selectedStudentInfo.subjectBreakdown.map((sub) => (
+                                <option key={sub.classId} value={sub.subjectName}>{sub.subjectName}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+
+                        {visibleRecords.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center py-8 text-gray-400">
+                            <History size={36} className="mb-2 opacity-20" />
+                            <p className="text-sm font-medium">No attendance records found.</p>
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {visibleRecords.map((record, idx) => (
+                              <div key={idx} className="flex justify-between items-center p-3 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <CalendarCheck size={16} className="text-gray-400 shrink-0" />
+                                  <div className="min-w-0">
+                                    <span className="text-sm font-bold text-gray-700 block">
+                                      {new Date(record.date).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+                                    </span>
+                                    {record.subjectName && (
+                                      <span className="text-[11px] font-semibold text-gray-500">
+                                        {record.subjectName}{record.subjectCode ? ` (${record.subjectCode})` : ''}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className={`text-[11px] font-black px-2.5 py-1 rounded-md uppercase tracking-wider shrink-0 ${
+                                  record.status === 'Present' ? 'bg-emerald-100 text-emerald-700' :
+                                  record.status === 'Absent' ? 'bg-red-100 text-red-700' :
+                                  'bg-orange-100 text-orange-700'
+                                }`}>
+                                  {record.status}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                </div>
+                    );
+                  })()}
+                </>
               )}
             </div>
             
@@ -845,6 +1422,9 @@ const Attendance = () => {
               <button 
                 onClick={() => {
                   setShowDateModal(false);
+                  if (selectedDateRecord?.classId) {
+                    setSelectedClass(String(selectedDateRecord.classId));
+                  }
                   const d = new Date(selectedDateRecord.date);
                   const localDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                   setAttendanceDate(localDateStr);

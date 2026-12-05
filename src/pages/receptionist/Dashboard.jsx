@@ -4,7 +4,7 @@ import { Users, FileText, Calendar, Phone, Mail, HelpCircle, ChevronRight } from
 const ReceptionistDashboard = () => {
   const stats = [
     { label: 'Visitors Checked-In Today', value: '18', icon: Users, color: 'bg-blue-50', iconColor: 'text-blue-500' },
-    { label: 'New Admission Enquiries', value: '8 Enquiries', icon: FileText, color: 'bg-green-50', iconColor: 'text-green-500' },
+    { label: 'New Enrollment Enquiries', value: '8 Enquiries', icon: FileText, color: 'bg-green-50', iconColor: 'text-green-500' },
     { label: 'Appointments Today', value: '12 Scheduled', icon: Calendar, color: 'bg-indigo-50', iconColor: 'text-indigo-500' },
     { label: 'Pending Callbacks', value: '5 Calls', icon: Phone, color: 'bg-orange-50', iconColor: 'text-orange-500' },
     { label: 'Courier Parcels Pending', value: '4 Shipments', icon: Mail, color: 'bg-purple-50', iconColor: 'text-purple-500' },

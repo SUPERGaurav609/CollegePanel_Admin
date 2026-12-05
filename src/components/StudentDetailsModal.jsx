@@ -206,7 +206,7 @@ const StudentDetailsModal = ({ isOpen, onClose, student, actions, type = 'pendin
                     <XCircle size={16} /> Rejection Information
                   </div>
                   <p className="text-[13px] text-red-700 font-medium">
-                    {student.remarks || 'Application was rejected by the admissions department during document/eligibility review.'}
+                    {student.remarks || 'Application was rejected by the enrollment department during document/eligibility review.'}
                   </p>
                 </div>
               )}
@@ -231,8 +231,8 @@ const StudentDetailsModal = ({ isOpen, onClose, student, actions, type = 'pendin
                       <p className="text-[14px] font-bold text-gray-800 font-mono">{student.rollNo || 'N/A'}</p>
                     </div>
                     <div className="bg-white p-3 rounded-xl border border-gray-100 shadow-2xs">
-                      <p className="text-[11px] text-gray-500 font-medium">Semester / Section</p>
-                      <p className="text-[14px] font-bold text-gray-800">{student.semester || 'Sem 1'} - Sec {student.section || 'A'}</p>
+                      <p className="text-[11px] text-gray-500 font-medium">Semester</p>
+                      <p className="text-[14px] font-bold text-gray-800">{student.semester || 'Sem 1'}</p>
                     </div>
                   </div>
                 </div>
@@ -249,9 +249,9 @@ const StudentDetailsModal = ({ isOpen, onClose, student, actions, type = 'pendin
                 
                 <div className="mb-2">
                   <p className="text-3xl font-black text-white tracking-tight leading-none">{student.course}</p>
-                  {(student.branch || student.year) && (
+                  {(student.branch || student.year || student.session || student.academicSession) && (
                     <p className="text-emerald-200 text-[13px] font-medium mt-2">
-                      {student.branch ? `${student.branch} • ` : ''}{student.year || ''}
+                      {student.branch ? `${student.branch} • ` : ''}{student.year || ''}{(student.session || student.academicSession) ? ` • ${student.session || student.academicSession}` : ''}
                     </p>
                   )}
                 </div>

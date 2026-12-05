@@ -44,7 +44,7 @@ const AdmissionOfficerDashboard = () => {
   const statCards = [
     { label: 'Total Applications', value: stats.totalApplications, icon: FileText, color: 'bg-purple-50', iconColor: 'text-purple-500' },
     { label: 'Pending Applications', value: stats.pendingApplications, icon: AlertCircle, color: 'bg-yellow-50', iconColor: 'text-yellow-600' },
-    { label: 'Approved Admissions', value: stats.approvedAdmissions, icon: CheckCircle, color: 'bg-emerald-50', iconColor: 'text-emerald-500' },
+    { label: 'Approved Enrollments', value: stats.approvedAdmissions, icon: CheckCircle, color: 'bg-emerald-50', iconColor: 'text-emerald-500' },
     { label: 'Rejected/Cancelled', value: stats.rejectedAdmissions, icon: XCircle, color: 'bg-red-50', iconColor: 'text-red-500' },
   ];
 
@@ -55,7 +55,7 @@ const AdmissionOfficerDashboard = () => {
     yAxis: { title: { text: '' }, gridLineDashStyle: 'Dash' },
     series: [
       { name: 'Applications', data: [stats.totalApplications], color: '#10B981' },
-      { name: 'Admissions', data: [stats.approvedAdmissions], color: 'var(--color-primary)' }
+      { name: 'Enrollments', data: [stats.approvedAdmissions], color: 'var(--color-primary)' }
     ],
     legend: { enabled: true },
     credits: { enabled: false },
@@ -67,7 +67,7 @@ const AdmissionOfficerDashboard = () => {
     title: { text: '' },
     plotOptions: { pie: { dataLabels: { enabled: true, format: '{point.name}: {point.y}' } } },
     series: [{
-      name: 'Admissions',
+      name: 'Enrollments',
       data: admissionsByCourse.length > 0 ? admissionsByCourse.map(c => ({ name: c._id, y: c.count })) : [{ name: 'No Data', y: 1 }]
     }],
     credits: { enabled: false }
@@ -96,12 +96,12 @@ const AdmissionOfficerDashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h3 className="text-[14px] font-bold text-gray-800 mb-4">Admission Conversion Rate</h3>
+          <h3 className="text-[14px] font-bold text-gray-800 mb-4">Enrollment Conversion Rate</h3>
           <HCReact highcharts={Highcharts} options={conversionChartOptions} containerProps={{ style: { height: '280px' } }} />
         </div>
 
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
-          <h3 className="text-[14px] font-bold text-gray-800 mb-4">Course-wise Admissions</h3>
+          <h3 className="text-[14px] font-bold text-gray-800 mb-4">Course-wise Enrollments</h3>
           <HCReact highcharts={Highcharts} options={courseChartOptions} containerProps={{ style: { height: '280px' } }} />
         </div>
       </div>

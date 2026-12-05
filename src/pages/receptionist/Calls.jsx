@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 
 const initialCalls = [
   { id: 1, type: 'Incoming', caller: 'Suresh Chandra', phone: '9988776655', purpose: 'Principal meeting request', time: '10:00 AM', status: 'Completed' },
-  { id: 2, type: 'Missed', caller: 'Unknown Prospect', phone: '9988776612', purpose: 'Admission Enquiry callback', time: '11:15 AM', status: 'Pending Callback' },
+  { id: 2, type: 'Missed', caller: 'Unknown Prospect', phone: '9988776612', purpose: 'Enrollment Enquiry callback', time: '11:15 AM', status: 'Pending Callback' },
   { id: 3, type: 'Outgoing', caller: 'Rita Roy', phone: '9988776656', purpose: 'Follow-up regarding document verification', time: '11:30 AM', status: 'Completed' },
 ];
 
@@ -57,7 +57,7 @@ const Calls = () => {
       <div className="p-6 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-[16px] font-bold text-gray-800">Phone Calls Ledger</h2>
-          <p className="text-[12px] text-gray-500 mt-0.5 font-medium">Record incoming admissions requests, log outgoing updates, and trigger callback alerts</p>
+          <p className="text-[12px] text-gray-500 mt-0.5 font-medium">Record incoming enrollment requests, log outgoing updates, and trigger callback alerts</p>
         </div>
         <div className="flex gap-3">
           <button className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-lg text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors">

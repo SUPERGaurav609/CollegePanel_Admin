@@ -225,7 +225,7 @@ const HostelAttendance = () => {
                       <p className="text-[11px] text-gray-400">{a.studentId?.studentId || '-'}</p>
                     </td>
                     <td className="py-3 px-6 font-medium text-gray-700">
-                      {a.roomId ? `${a.roomId.blockName} - ${a.roomId.roomNumber}` : 'N/A'}
+                      {a.roomId ? `${a.roomId.blockName ? `${a.roomId.blockName} - ` : 'Room '}${a.roomId.roomNumber}` : 'N/A'}
                     </td>
                     <td className="py-3 px-6">
                       <div className="flex justify-center gap-1.5">

@@ -47,8 +47,12 @@ const Employees = () => {
 
   useEffect(() => {
     if (!canViewEmployees) return;
-    fetchEmployees();
     fetchFilterOptions();
+  }, [canViewEmployees]);
+
+  useEffect(() => {
+    if (!canViewEmployees) return;
+    fetchEmployees();
   }, [filters, pagination.page]);
 
   const fetchEmployees = async () => {

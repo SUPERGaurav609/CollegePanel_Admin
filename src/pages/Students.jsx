@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
   Search, ChevronDown, Eye, ChevronLeft, ChevronRight, Plus, X, 
-  Edit2, Trash2, AlertTriangle, Copy, Check, Link as LinkIcon, ExternalLink } from 'lucide-react';
+  Edit2, Trash2, AlertTriangle, Copy, Check, Link as LinkIcon, ExternalLink, QrCode, Download, Share2, MessageCircle } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import axiosInstance from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { checkPermission } from '../utils/checkPermission';
+import { downloadEnrollmentQr, shareEnrollmentQr, shareEnrollmentLinkWhatsApp } from '../utils/qrPoster';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -28,12 +30,14 @@ const Students = () => {
     branches: [],
     years: [],
     sessions: [],
+    activeSessions: [],
     courses: []
   });
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [viewTab, setViewTab] = useState('Personal');
   const [linkCopied, setLinkCopied] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
 
   const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
   const collegeId = adminInfo?.collegeId || adminInfo?._id;
@@ -78,6 +82,7 @@ const Students = () => {
         branches: Array.from(new Set((res.data.branches || []).map(b => b?.trim()).filter(Boolean))),
         years: Array.from(new Set((res.data.years || []).map(y => y?.trim()).filter(Boolean))),
         sessions: Array.from(new Set((res.data.sessions || []).map(s => s?.trim()).filter(Boolean))),
+        activeSessions: Array.from(new Set((res.data.activeSessions || res.data.sessions || []).map(s => s?.trim()).filter(Boolean))),
         courses: Array.from(new Set((res.data.courses || []).map(c => c?.trim()).filter(Boolean)))
       });
     } catch {
@@ -393,7 +398,7 @@ const Students = () => {
                 Public Student Onboarding Form Link
               </p>
               <p className="text-[11px] text-gray-500">
-                Share this public admission registration link with prospective students
+                Share this public enrollment registration link with prospective students
               </p>
             </div>
           </div>
@@ -413,6 +418,14 @@ const Students = () => {
             >
               {linkCopied ? <Check size={14} /> : <Copy size={14} />}
               {linkCopied ? 'Copied!' : 'Copy Link'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsQrModalOpen(true)}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-50 text-emerald-700 text-[12px] font-semibold transition-colors cursor-pointer"
+              title="View & Share Onboarding QR Code"
+            >
+              <QrCode size={14} /> QR &amp; Share
             </button>
             <a
               href={publicOnboardingUrl}
@@ -823,10 +836,15 @@ const Students = () => {
                     </div>
                     <div>
                       <label className="block text-[13px] font-semibold text-gray-700 mb-1.5">Session / Batch</label>
-                      <input type="text" name="session" list="session-options" value={formData.session} onChange={handleInputChange} placeholder="e.g. 2023-2027" className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-700 bg-white placeholder:text-gray-400" />
-                      <datalist id="session-options">
-                        {filterOptions.sessions.map(s => <option key={s} value={s} />)}
-                      </datalist>
+                      <div className="relative">
+                        <select name="session" value={formData.session} onChange={handleInputChange} className="appearance-none w-full border border-gray-200 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-700 bg-white">
+                          <option value="">Select Session</option>
+                          {(filterOptions.activeSessions?.length > 0 ? filterOptions.activeSessions : filterOptions.sessions).map(s => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-[13px] font-semibold text-gray-700 mb-1.5">Status</label>
@@ -960,7 +978,15 @@ const Students = () => {
                     </div>
                     <div>
                       <label className="block text-[13px] font-semibold text-gray-700 mb-1.5">Session / Batch</label>
-                      <input type="text" name="session" list="session-options" value={editFormData.session} onChange={handleEditInputChange} placeholder="e.g. 2023-2027" className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-700 bg-white placeholder:text-gray-400" />
+                      <div className="relative">
+                        <select name="session" value={editFormData.session} onChange={handleEditInputChange} className="appearance-none w-full border border-gray-200 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary text-gray-700 bg-white">
+                          <option value="">Select Session</option>
+                          {Array.from(new Set([...(filterOptions.activeSessions?.length > 0 ? filterOptions.activeSessions : filterOptions.sessions), editFormData.session].filter(Boolean))).map(s => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                        <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
+                      </div>
                     </div>
                     <div>
                       <label className="block text-[13px] font-semibold text-gray-700 mb-1.5">Status</label>
@@ -1229,6 +1255,90 @@ const Students = () => {
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Public Onboarding QR Code Modal */}
+      {isQrModalOpen && publicOnboardingUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsQrModalOpen(false)} />
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-emerald-50/50">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <QrCode size={18} />
+                </div>
+                <div>
+                  <h3 className="text-[15px] font-bold text-gray-800">Student Onboarding QR</h3>
+                  <p className="text-[11px] text-gray-500">Scan or share QR with prospective students</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQrModalOpen(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 flex flex-col items-center text-center">
+              <p className="text-[13px] font-bold text-gray-800 mb-1">
+                {adminInfo?.collegeName || 'Our College'}
+              </p>
+              <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider mb-4">
+                Scan to Fill Enrollment Form
+              </p>
+
+              <div className="bg-white p-4 rounded-2xl border-2 border-emerald-500/30 shadow-sm inline-block mb-4">
+                <QRCodeCanvas
+                  id="students-qr-code-canvas"
+                  value={publicOnboardingUrl}
+                  size={200}
+                  bgColor="#ffffff"
+                  fgColor="#022a36"
+                  level="H"
+                  includeMargin={false}
+                />
+              </div>
+
+              <div className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 mb-5">
+                <span className="text-[11px] text-gray-600 font-mono truncate">{publicOnboardingUrl}</span>
+                <button
+                  type="button"
+                  onClick={handleCopyOnboardingLink}
+                  className="shrink-0 text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
+                >
+                  {linkCopied ? <Check size={12} /> : <Copy size={12} />}
+                  {linkCopied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">
+                <button
+                  type="button"
+                  onClick={() => downloadEnrollmentQr('students-qr-code-canvas', adminInfo?.collegeName)}
+                  className="px-3 py-2.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-xl text-[12px] font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download size={14} /> Download
+                </button>
+                <button
+                  type="button"
+                  onClick={() => shareEnrollmentQr('students-qr-code-canvas', adminInfo?.collegeName, publicOnboardingUrl)}
+                  className="px-3 py-2.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-[12px] font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Share2 size={14} /> Share QR
+                </button>
+                <button
+                  type="button"
+                  onClick={() => shareEnrollmentLinkWhatsApp(publicOnboardingUrl)}
+                  className="px-3 py-2.5 bg-[#25D366] hover:bg-[#128C7E] text-white rounded-xl text-[12px] font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <MessageCircle size={14} /> WhatsApp
+                </button>
+              </div>
             </div>
           </div>
         </div>

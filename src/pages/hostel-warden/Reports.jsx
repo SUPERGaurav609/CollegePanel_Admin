@@ -57,9 +57,9 @@ const HostelReports = () => {
         case 'Hostel Occupancy & Rooms': {
           const res = await axiosInstance.get('/hostel/rooms');
           const rooms = res.data.rooms || [];
-          cols = ['Block', 'Room No', 'Type', 'Capacity', 'Occupied', 'Available', 'Status'];
+          cols = ['Room No', 'Type', 'Capacity', 'Occupied', 'Available', 'Status'];
           data = rooms.map(r => ({
-            'Block': r.blockName, 'Room No': r.roomNumber, 'Type': r.type,
+            'Room No': r.roomNumber, 'Type': r.type,
             'Capacity': r.capacity, 'Occupied': r.occupancy,
             'Available': r.capacity - r.occupancy, 'Status': r.status
           }));
@@ -72,7 +72,7 @@ const HostelReports = () => {
             _rawDate: a.allotmentDate || a.createdAt,
             'Student': a.studentId?.studentName || '-', 'Enrollment': a.studentId?.studentId || '-',
             'Course': a.studentId?.course || '-',
-            'Room': a.roomId ? `${a.roomId.blockName} - ${a.roomId.roomNumber}` : 'N/A',
+            'Room': a.roomId ? `${a.roomId.blockName ? `${a.roomId.blockName} - ` : 'Room '}${a.roomId.roomNumber}` : 'N/A',
             'Status': a.status,
             'Allotted On': a.allotmentDate ? new Date(a.allotmentDate).toLocaleDateString('en-IN') : '—'
           }));
@@ -85,7 +85,7 @@ const HostelReports = () => {
           data = att.map(record => ({
             _rawDate: record.date,
             'Date': record.date ? new Date(record.date).toLocaleDateString('en-IN') : '—',
-            'Room': record.roomId ? `${record.roomId.blockName} - ${record.roomId.roomNumber}` : '—',
+            'Room': record.roomId ? `${record.roomId.blockName ? `${record.roomId.blockName} - ` : 'Room '}${record.roomId.roomNumber}` : '—',
             'Student': record.studentId?.studentName || '-',
             'Enrollment': record.studentId?.studentId || '-',
             'Status': record.status || 'Present',
@@ -147,7 +147,7 @@ const HostelReports = () => {
           cols = ['Asset Name', 'Category', 'Quantity', 'Condition', 'Room/Location', 'Remarks'];
           data = (res.data || []).map(a => ({
             'Asset Name': a.itemName, 'Category': a.category, 'Quantity': a.quantity,
-            'Condition': a.condition, 'Room/Location': a.roomId ? `${a.roomId.blockName}-${a.roomId.roomNumber}` : 'General',
+            'Condition': a.condition, 'Room/Location': a.roomId ? `${a.roomId.blockName ? `${a.roomId.blockName}-` : 'Room '}${a.roomId.roomNumber}` : 'General',
             'Remarks': a.remarks || ''
           }));
           break;

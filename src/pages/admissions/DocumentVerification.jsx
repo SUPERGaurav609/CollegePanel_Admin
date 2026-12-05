@@ -77,7 +77,7 @@ const DocumentVerification = () => {
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter']">
       <div className="p-6 border-b border-gray-100">
         <h2 className="text-[18px] font-bold text-gray-800">Document Verification</h2>
-        <p className="text-[12px] text-gray-500 mt-0.5">Verify student documents for admission</p>
+        <p className="text-[12px] text-gray-500 mt-0.5">Verify student documents for enrollment</p>
       </div>
 
       <div className="px-6 py-4 border-b border-gray-100">

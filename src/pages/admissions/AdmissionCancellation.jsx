@@ -49,8 +49,8 @@ const AdmissionCancellation = () => {
 
   const handleCancelRequest = (app) => {
     Swal.fire({
-      title: 'Cancel Admission?',
-      text: `Are you sure you want to cancel the admission for ${app.name}? This action requires administrative approval.`,
+      title: 'Cancel Enrollment?',
+      text: `Are you sure you want to cancel the enrollment for ${app.name}? This action requires administrative approval.`,
       icon: 'warning',
       input: 'textarea',
       inputLabel: 'Reason for cancellation',
@@ -78,13 +78,13 @@ const AdmissionCancellation = () => {
           
           Swal.fire(
             'Cancelled!',
-            'The admission has been successfully cancelled.',
+            'The enrollment has been successfully cancelled.',
             'success'
           );
           fetchAdmissions();
         } catch (error) {
           console.error('Error cancelling admission', error);
-          Swal.fire('Error', 'Failed to cancel admission.', 'error');
+          Swal.fire('Error', 'Failed to cancel enrollment.', 'error');
         }
       }
     });
@@ -103,8 +103,8 @@ const AdmissionCancellation = () => {
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter']">
       <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-[18px] font-bold text-gray-800">Admission Cancellation</h2>
-          <p className="text-[12px] text-gray-500 mt-0.5">Manage and view cancelled admission requests</p>
+          <h2 className="text-[18px] font-bold text-gray-800">Enrollment Cancellation</h2>
+          <p className="text-[12px] text-gray-500 mt-0.5">Manage and view cancelled enrollment requests</p>
         </div>
         
         {/* Tabs */}
@@ -115,7 +115,7 @@ const AdmissionCancellation = () => {
               activeTab === 'Active' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-500 hover:text-gray-700'
             }`}
           >
-            Active Admissions
+            Active Enrollments
           </button>
           <button
             onClick={() => setActiveTab('Cancelled')}
@@ -173,14 +173,14 @@ const AdmissionCancellation = () => {
                            {a.remarks || 'No reason provided'}
                          </td>
                       ) : (
-                         <td className="py-3 px-4 text-[12px] text-gray-600 whitespace-nowrap">{a.academicSession || '-'}</td>
+                         <td className="py-3 px-4 text-[12px] text-gray-600 whitespace-nowrap">{a.session || a.academicSession || '-'}</td>
                       )}
                       
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className={`px-2.5 py-1.5 rounded-md text-[11px] font-bold ${
                           a.stage === 'Admitted' ? 'bg-green-100 text-green-700' : 
                           a.stage === 'Cancelled' ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'
-                        }`}>{a.stage}</span>
+                        }`}>{a.stage === 'Admitted' ? 'Enrolled' : a.stage}</span>
                       </td>
                       <td className="py-3 px-4 text-[12px] text-gray-600 whitespace-nowrap">{new Date(a.updatedAt || a.createdAt).toLocaleDateString()}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -209,7 +209,7 @@ const AdmissionCancellation = () => {
                         <div className="flex flex-col items-center justify-center">
                           <AlertTriangle size={40} className="text-gray-300 mb-3" />
                           <p className="font-medium">
-                            {activeTab === 'Active' ? 'No active admissions found for cancellation.' : 'No cancelled admissions found.'}
+                            {activeTab === 'Active' ? 'No active enrollments found for cancellation.' : 'No cancelled enrollments found.'}
                           </p>
                         </div>
                       </td>
@@ -289,7 +289,7 @@ const AdmissionCancellation = () => {
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <span className="text-[12px] text-gray-500 font-medium">Session:</span>
-                      <span className="col-span-2 text-[13px] text-gray-800 font-medium">{selectedApp.academicSession || 'N/A'}</span>
+                      <span className="col-span-2 text-[13px] text-gray-800 font-medium">{selectedApp.session || selectedApp.academicSession || 'N/A'}</span>
                     </div>
                   </div>
                 </div>

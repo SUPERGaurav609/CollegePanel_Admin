@@ -236,7 +236,7 @@ const CheckInOut = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500">Allotted Room</span>
-                      <span className="font-bold text-primary">{targetStudent.roomId?.blockName} — Room {targetStudent.roomId?.roomNumber}</span>
+                      <span className="font-bold text-primary">{targetStudent.roomId?.blockName ? `${targetStudent.roomId.blockName} — ` : ''}Room {targetStudent.roomId?.roomNumber}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-gray-500">Status</span>

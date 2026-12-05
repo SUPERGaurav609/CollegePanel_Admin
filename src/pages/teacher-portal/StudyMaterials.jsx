@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { BookText, Plus, X, Download } from 'lucide-react';
+import Swal from 'sweetalert2';
+import { BookText, Plus, X, Download, Trash2 } from 'lucide-react';
 import axiosInstance from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
@@ -47,12 +48,35 @@ const StudyMaterials = () => {
     return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
   };
 
+  const MAX_FILE_SIZE_MB = 50;
+
+  const formatFileSize = (bytes) => {
+    if (!bytes && bytes !== 0) return '';
+    if (bytes < 1024 * 1024) {
+      return `${(bytes / 1024).toFixed(1)} KB`;
+    }
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  };
+
+  const resetModal = () => {
+    setShowModal(false);
+    setMaterialForm({ title: '', type: 'PDF', fileUrl: '', size: '' });
+    setSelectedFile(null);
+    setUploadMode('link');
+  };
+
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+        toast.error(`File is too large. Maximum allowed size is ${MAX_FILE_SIZE_MB}MB.`);
+        e.target.value = '';
+        setSelectedFile(null);
+        setMaterialForm(prev => ({ ...prev, size: '' }));
+        return;
+      }
       setSelectedFile(file);
-      const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-      setMaterialForm(prev => ({ ...prev, size: `${sizeMB} MB` }));
+      setMaterialForm(prev => ({ ...prev, size: formatFileSize(file.size) }));
     }
   };
 
@@ -71,26 +95,45 @@ const StudyMaterials = () => {
         const uploadData = new FormData();
         uploadData.append('file', selectedFile);
         
-        const uploadRes = await axiosInstance.post('/upload', uploadData, {
-          headers: { 'Content-Type': 'multipart/form-data' }
-        });
-        
+        const uploadRes = await axiosInstance.post('/upload', uploadData);
         finalFileUrl = uploadRes.data.url;
       }
       
-      const payload = { ...materialForm, fileUrl: finalFileUrl };
+      const { size, ...restForm } = materialForm;
+      const payload = {
+        ...restForm,
+        fileUrl: finalFileUrl,
+        ...(uploadMode === 'file' && size ? { size } : {})
+      };
       await axiosInstance.post(`/teacher-portal/class/${selectedClass}/study-materials`, payload);
       
       toast.success('Material uploaded successfully');
-      setShowModal(false);
-      setMaterialForm({ title: '', type: 'PDF', fileUrl: '', size: '' });
-      setSelectedFile(null);
-      setUploadMode('link');
+      resetModal();
       fetchMaterials(selectedClass);
     } catch (error) {
-      toast.error('Failed to upload material');
+      toast.error(error.response?.data?.message || 'Failed to upload material');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleDeleteMaterial = async (materialId) => {
+    const result = await Swal.fire({
+      title: 'Delete study material?',
+      text: 'Students will no longer be able to access this material.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#6B7280',
+      confirmButtonText: 'Yes, delete'
+    });
+    if (!result.isConfirmed) return;
+    try {
+      await axiosInstance.delete(`/teacher-portal/class/${selectedClass}/study-materials/${materialId}`);
+      toast.success('Material deleted');
+      fetchMaterials(selectedClass);
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to delete material');
     }
   };
 
@@ -134,7 +177,19 @@ const StudyMaterials = () => {
                 <div>
                   <div className="flex justify-between items-start mb-3">
                     <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md">{m.type}</span>
-                    <span className="text-xs font-medium text-gray-400">{m.size}</span>
+                    <div className="flex items-center gap-2">
+                      {m.size && m.size !== 'Unknown' && (
+                        <span className="text-xs font-medium text-gray-400">{m.size}</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMaterial(m._id)}
+                        title="Delete Material"
+                        className="text-gray-400 hover:text-red-500 transition-colors p-1 rounded"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                   <h4 className="font-bold text-gray-800 text-base mb-1 line-clamp-2">{m.title}</h4>
                   <p className="text-xs font-medium text-gray-500 mb-5">Uploaded on: {new Date(m.createdAt).toLocaleDateString()}</p>
@@ -158,27 +213,21 @@ const StudyMaterials = () => {
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
             <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
               <h2 className="font-bold text-lg">Upload Study Material</h2>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
+              <button type="button" onClick={resetModal} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
             <form onSubmit={handleUploadMaterial} className="p-5 space-y-4">
               <div>
                 <label className="block text-sm font-semibold mb-1 text-gray-700">Material Title</label>
                 <input type="text" required value={materialForm.title} onChange={e => setMaterialForm({...materialForm, title: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-1 focus:ring-primary" placeholder="E.g., Chapter 1 Notes" />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-gray-700">Type</label>
-                  <select value={materialForm.type} onChange={e => setMaterialForm({...materialForm, type: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-1 focus:ring-primary">
-                    <option value="PDF">PDF Document</option>
-                    <option value="PPT">Presentation (PPT)</option>
-                    <option value="Video">Video Link</option>
-                    <option value="Link">External Link</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold mb-1 text-gray-700">Approx. Size</label>
-                  <input type="text" value={materialForm.size} onChange={e => setMaterialForm({...materialForm, size: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-1 focus:ring-primary" placeholder="E.g., 2.5 MB" />
-                </div>
+              <div>
+                <label className="block text-sm font-semibold mb-1 text-gray-700">Type</label>
+                <select value={materialForm.type} onChange={e => setMaterialForm({...materialForm, type: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 outline-none focus:ring-1 focus:ring-primary">
+                  <option value="PDF">PDF Document</option>
+                  <option value="PPT">Presentation (PPT)</option>
+                  <option value="Video">Video Link</option>
+                  <option value="Link">External Link</option>
+                </select>
               </div>
               <div>
                 <label className="block text-sm font-semibold mb-2 text-gray-700">Upload Method</label>
@@ -201,13 +250,17 @@ const StudyMaterials = () => {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-sm font-semibold mb-1 text-gray-700">Select File to Upload</label>
+                  <label className="block text-sm font-semibold mb-1 text-gray-700">Select File to Upload (Max {MAX_FILE_SIZE_MB}MB)</label>
                   <input type="file" required onChange={handleFileChange} className="w-full border border-gray-200 rounded-lg p-2 text-sm focus:outline-none file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20" />
-                  {selectedFile && <p className="text-[11px] text-gray-500 mt-1 ml-1">Selected: {selectedFile.name}</p>}
+                  {selectedFile && (
+                    <p className="text-[11px] text-gray-500 mt-1 ml-1">
+                      Selected: {selectedFile.name} ({formatFileSize(selectedFile.size)})
+                    </p>
+                  )}
                 </div>
               )}
               <div className="pt-2 flex justify-end gap-3">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 border rounded-lg text-sm font-semibold text-gray-600">Cancel</button>
+                <button type="button" onClick={resetModal} className="px-4 py-2 border rounded-lg text-sm font-semibold text-gray-600">Cancel</button>
                 <button type="submit" disabled={uploading} className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-semibold disabled:opacity-50">
                   {uploading ? 'Uploading...' : 'Upload'}
                 </button>

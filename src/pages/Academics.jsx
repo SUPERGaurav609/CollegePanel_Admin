@@ -29,7 +29,7 @@ const Academics = () => {
     'Courses': ['View Departments', 'Add Department', 'Edit Department', 'Delete Department'],
     'Branches': ['View Courses', 'Add Course', 'Edit Course', 'Delete Course'],
     'Semesters': ['View Courses', 'Add Course'], // semesters tied to courses
-    'Sections': ['View Courses', 'Add Course', 'Edit Course', 'Delete Course'],
+    'Sessions': ['View Sessions', 'Add Session', 'Edit Session', 'Delete Session', 'View Courses'],
     'Subjects': ['View Courses', 'Add Course', 'Edit Course', 'Delete Course'],
     'Designations': ['View Employees', 'Add Employee'],
     'Subject Allocations': ['View Courses', 'Add Course', 'Edit Course', 'Delete Course']
@@ -43,7 +43,7 @@ const Academics = () => {
     { name: 'Courses' },
     { name: 'Branches' },
     { name: 'Semesters' },
-    { name: 'Sections' },
+    { name: 'Sessions' },
     { name: 'Subjects' },
     { name: 'Designations' },
     { name: 'Subject Allocations' }
@@ -60,19 +60,19 @@ const Academics = () => {
   // Granular per-action permission check per tab
   const canAdd = (menuName) => {
     if (isFullAdmin) return true;
-    const addPerms = { 'Courses': 'Add Department', 'Branches': 'Add Course', 'Semesters': 'Add Course', 'Sections': 'Add Course', 'Subjects': 'Add Course', 'Designations': 'Add Employee', 'Subject Allocations': 'Add Course' };
+    const addPerms = { 'Courses': 'Add Department', 'Branches': 'Add Course', 'Semesters': 'Add Course', 'Sessions': 'Add Session', 'Subjects': 'Add Course', 'Designations': 'Add Employee', 'Subject Allocations': 'Add Course' };
     return checkPermission(addPerms[menuName] || '');
   };
 
   const canEdit = (menuName) => {
     if (isFullAdmin) return true;
-    const editPerms = { 'Courses': 'Edit Department', 'Branches': 'Edit Course', 'Semesters': 'Edit Course', 'Sections': 'Edit Course', 'Subjects': 'Edit Course', 'Designations': 'Edit Employee', 'Subject Allocations': 'Edit Course' };
+    const editPerms = { 'Courses': 'Edit Department', 'Branches': 'Edit Course', 'Semesters': 'Edit Course', 'Sessions': 'Edit Session', 'Subjects': 'Edit Course', 'Designations': 'Edit Employee', 'Subject Allocations': 'Edit Course' };
     return checkPermission(editPerms[menuName] || '');
   };
 
   const canDelete = (menuName) => {
     if (isFullAdmin) return true;
-    const deletePerms = { 'Courses': 'Delete Department', 'Branches': 'Delete Course', 'Semesters': 'Delete Course', 'Sections': 'Delete Course', 'Subjects': 'Delete Course', 'Designations': 'Delete Employee', 'Subject Allocations': 'Delete Course' };
+    const deletePerms = { 'Courses': 'Delete Department', 'Branches': 'Delete Course', 'Semesters': 'Delete Course', 'Sessions': 'Delete Session', 'Subjects': 'Delete Course', 'Designations': 'Delete Employee', 'Subject Allocations': 'Delete Course' };
     return checkPermission(deletePerms[menuName] || '');
   };
 
@@ -83,7 +83,7 @@ const Academics = () => {
     Courses: '/academics/departments',
     Branches: '/academics/courses',
     Semesters: '/academics/semesters',
-    Sections: '/academics/sections',
+    Sessions: '/academics/sessions',
     Subjects: '/academics/subjects',
     Designations: '/designations',
     'Subject Allocations': '/academics/allocations'
@@ -107,12 +107,10 @@ const Academics = () => {
       { key: 'startDate', label: 'Start Date' },
       { key: 'status', label: 'Status' }
     ],
-    Sections: [
-      { key: 'name', label: 'Section Name' },
-      { key: 'courseName', label: 'Branch' },
-      { key: 'semester', label: 'Semester' },
-      { key: 'classTeacherName', label: 'Class Teacher' },
-      { key: 'room', label: 'Room' },
+    Sessions: [
+      { key: 'name', label: 'Session Name' },
+      { key: 'startDate', label: 'Start Date' },
+      { key: 'endDate', label: 'End Date' },
       { key: 'status', label: 'Status' }
     ],
     Subjects: [
@@ -179,40 +177,11 @@ const Academics = () => {
         { key: 'startDate', label: 'Start Date', type: 'date', required: true },
         { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Upcoming', 'Completed'], required: false }
       ],
-      Sections: [
-        { key: 'name', label: 'Section Name', type: 'text', required: true },
-        { 
-          key: 'courseName', 
-          label: 'Branch', 
-          type: 'select', 
-          required: true,
-          options: courses.map(c => ({ value: c.name, label: c.name }))
-        },
-        { 
-          key: 'semester', 
-          label: 'Semester', 
-          type: 'select', 
-          required: true,
-          options: Array.from(new Set(semesters.map(s => s.semesterNumber))).sort((a,b)=>a-b).map(num => ({ value: num, label: `Semester ${num}` }))
-        },
-        { 
-          key: 'classTeacher', 
-          label: 'Class Teacher', 
-          type: 'select', 
-          required: false,
-          options: teachers.map(t => ({ value: t._id, label: t.name }))
-        },
-        { key: 'room', label: 'Room / Hall', type: 'text', required: false },
-        { 
-          key: 'status', 
-          label: 'Status', 
-          type: 'select', 
-          options: [
-            { value: 'Active', label: 'Active' },
-            { value: 'Inactive', label: 'Inactive' }
-          ], 
-          required: false 
-        }
+      Sessions: [
+        { key: 'name', label: 'Session Name', type: 'text', placeholder: 'e.g. 2026-27', required: true },
+        { key: 'startDate', label: 'Start Date', type: 'date', required: false },
+        { key: 'endDate', label: 'End Date', type: 'date', required: false },
+        { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Upcoming', 'Completed', 'Inactive'], required: false }
       ],
       Subjects: [
         { key: 'code', label: 'Subject Code', type: 'text', required: true, disabled: isEditing },
@@ -343,32 +312,21 @@ const Academics = () => {
 
   const fetchDropdownOptions = async () => {
     try {
-      const deptRes = await axiosInstance.get('/academics/departments');
-      const coursesRes = await axiosInstance.get('/academics/courses');
-      const semestersRes = await axiosInstance.get('/academics/semesters');
-      const hodsRes = await axiosInstance.get('/teachers/hods');
-      const teachersRes = await axiosInstance.get('/teachers/list/all');
-      const subjectsRes = await axiosInstance.get('/academics/subjects');
+      const [deptRes, coursesRes, semestersRes, hodsRes, teachersRes, subjectsRes] = await Promise.all([
+        axiosInstance.get('/academics/departments'),
+        axiosInstance.get('/academics/courses'),
+        axiosInstance.get('/academics/semesters'),
+        axiosInstance.get('/teachers/hods'),
+        axiosInstance.get('/teachers/list/all'),
+        axiosInstance.get('/academics/subjects')
+      ]);
 
-      console.log('Departments response:', deptRes.data); // Debug log
-      console.log('Courses response:', coursesRes.data); // Debug log
-      console.log('Semesters response:', semestersRes.data); // Debug log
-      console.log('HODs response:', hodsRes.data); // Debug log
-      console.log('Teachers response:', teachersRes.data); // Debug log
-
-      // Handle both plain array and { data: [...] } formats
       const depts = Array.isArray(deptRes.data) ? deptRes.data : (deptRes.data?.data || []);
       const crs = Array.isArray(coursesRes.data) ? coursesRes.data : (coursesRes.data?.data || []);
       const sems = Array.isArray(semestersRes.data) ? semestersRes.data : (semestersRes.data?.data || []);
       const hodsData = Array.isArray(hodsRes.data) ? hodsRes.data : (hodsRes.data?.data || []);
       const teachersData = Array.isArray(teachersRes.data) ? teachersRes.data : (teachersRes.data?.data || []);
       const subjectsData = Array.isArray(subjectsRes.data) ? subjectsRes.data : (subjectsRes.data?.data || []);
-      
-      console.log('Setting departments:', depts); // Debug log
-      console.log('Setting courses:', crs); // Debug log
-      console.log('Setting semesters:', sems); // Debug log
-      console.log('Setting HODs:', hodsData); // Debug log
-      console.log('Setting Teachers:', teachersData); // Debug log
 
       setDepartments(depts);
       setCourses(crs);
@@ -385,7 +343,7 @@ const Academics = () => {
     Courses: 'Course',
     Branches: 'Branch',
     Semesters: 'Semester',
-    Sections: 'Section',
+    Sessions: 'Session',
     Subjects: 'Subject',
     Designations: 'Designation',
     'Subject Allocations': 'Subject Allocation'
@@ -434,7 +392,8 @@ const Academics = () => {
     setSelectedItem(item);
     setFormData({
       ...item,
-      startDate: item.startDate ? String(item.startDate).slice(0, 10) : ''
+      startDate: item.startDate ? String(item.startDate).slice(0, 10) : '',
+      endDate: item.endDate ? String(item.endDate).slice(0, 10) : ''
     });
     setShowModal(true);
   };
@@ -725,6 +684,7 @@ const AcademicsModal = ({ title, fields, formData, onInputChange, onSubmit, onCl
                   type={field.type}
                   value={formData[field.key] || ''}
                   onChange={(e) => onInputChange(field.key, e.target.value)}
+                  placeholder={field.placeholder || ''}
                   disabled={field.disabled}
                   required={field.required}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"

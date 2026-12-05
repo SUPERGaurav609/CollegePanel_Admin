@@ -185,9 +185,6 @@ const ScanAttendance = () => {
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-gray-700 border border-gray-200">
                   Sem {classInfo.semester}
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white text-gray-700 border border-gray-200">
-                  Sec {studentInfo?.section || 'A'}
-                </span>
               </div>
               <h3 className="text-lg font-black text-gray-800 leading-snug">
                 {classInfo.subjectName}

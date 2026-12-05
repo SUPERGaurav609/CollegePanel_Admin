@@ -7,6 +7,7 @@ import {
   Award, Calendar, Mail, Phone, MapPin, Copy, Check, AlertCircle
 } from 'lucide-react';
 import { getAssetUrl } from '../utils/axiosInstance';
+import { fetchPublicFormOptions, readCachedPublicOptions } from '../utils/publicFormPrefetch';
 import MultiSelect from '../components/MultiSelect';
 
 const INITIAL_FORM = {
@@ -24,13 +25,24 @@ const INITIAL_FORM = {
 
 const PublicTeacherForm = () => {
   const { collegeId } = useParams();
-  const [formOptions, setFormOptions] = useState({
-    collegeName: '',
-    collegeLogo: '',
-    departments: [],
-    designations: [],
+  const [formOptions, setFormOptions] = useState(() => {
+    const cached = readCachedPublicOptions('teacher', collegeId);
+    if (cached) {
+      return {
+        collegeName: cached.collegeName || 'DigiCampusPro College',
+        collegeLogo: cached.collegeLogo || '',
+        departments: Array.isArray(cached.departments) ? cached.departments : [],
+        designations: Array.isArray(cached.designations) ? cached.designations : [],
+      };
+    }
+    return {
+      collegeName: '',
+      collegeLogo: '',
+      departments: [],
+      designations: [],
+    };
   });
-  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [optionsLoading, setOptionsLoading] = useState(() => !readCachedPublicOptions('teacher', collegeId));
   const [invalidCollege, setInvalidCollege] = useState(false);
 
   const [formData, setFormData] = useState(INITIAL_FORM);
@@ -49,11 +61,8 @@ const PublicTeacherForm = () => {
       return;
     }
 
-    setOptionsLoading(true);
-    axios
-      .get(`${import.meta.env.VITE_API_URL}/teachers/public/${collegeId}/form-options`)
-      .then((res) => {
-        const data = res.data || {};
+    fetchPublicFormOptions('teacher', collegeId)
+      .then((data) => {
         setFormOptions({
           collegeName: data.collegeName || 'DigiCampusPro College',
           collegeLogo: data.collegeLogo || '',
@@ -172,18 +181,6 @@ Note: Your account will become active after College Admin approval.`;
       setTimeout(() => setCopiedCreds(false), 2000);
     }
   };
-
-  if (optionsLoading) {
-    return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-['Inter']">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-md w-full text-center space-y-3 animate-pulse">
-          <div className="w-16 h-16 rounded-2xl bg-gray-100 mx-auto" />
-          <div className="h-5 bg-gray-100 rounded w-3/4 mx-auto" />
-          <div className="h-4 bg-gray-100 rounded w-1/2 mx-auto" />
-        </div>
-      </div>
-    );
-  }
 
   if (invalidCollege) {
     return (

@@ -37,7 +37,7 @@ const permissionCategories = [
     permissions: ['View Employees', 'Add Employee', 'Edit Employee', 'Delete Employee', 'View Credentials']
   },
   {
-    name: 'Admissions',
+    name: 'Enrollment',
     icon: ClipboardList,
     color: 'rose',
     permissions: ['View Admissions', 'Add Admission', 'Edit Admission', 'Delete Admission', 'Approve Admission']
@@ -55,16 +55,16 @@ const permissionCategories = [
     permissions: ['View Courses', 'Add Course', 'Edit Course', 'Delete Course']
   },
   {
+    name: 'Academics — Sessions',
+    icon: BookOpen,
+    color: 'orange',
+    permissions: ['View Sessions', 'Add Session', 'Edit Session', 'Delete Session']
+  },
+  {
     name: 'Academics — Subjects',
     icon: BookOpen,
     color: 'orange',
     permissions: ['View Subjects', 'Add Subject', 'Edit Subject', 'Delete Subject']
-  },
-  {
-    name: 'Academics — Sections',
-    icon: BookOpen,
-    color: 'orange',
-    permissions: ['View Sections', 'Add Section', 'Edit Section', 'Delete Section']
   },
   {
     name: 'Academics — Assignments',
@@ -452,7 +452,9 @@ const handleSavePermissions = async () => {
                         >
                           {selectedPermissions[permission] && <Check size={10} className="text-white" strokeWidth={3} />}
                         </div>
-                        <span className="text-[12px] text-gray-700 font-medium leading-tight">{permission}</span>
+                        <span className="text-[12px] text-gray-700 font-medium leading-tight">
+                          {permission.replace(/Admissions/g, 'Enrollments').replace(/Admission/g, 'Enrollment')}
+                        </span>
                       </label>
                     ))}
                   </div>

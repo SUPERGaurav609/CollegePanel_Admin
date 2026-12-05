@@ -36,6 +36,7 @@ const Teachers = () => {
   const [courses, setCourses] = useState([]);
   const [semesters, setSemesters] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [teacherAllocations, setTeacherAllocations] = useState([]);
   const [allocatingTeacher, setAllocatingTeacher] = useState(null);
   const [assignLoading, setAssignLoading] = useState(false);
 
@@ -77,10 +78,14 @@ const Teachers = () => {
     pages: 0
   });
 
-  // Fetch teachers on mount and when filters change
+  // Fetch static dropdown filter options once on mount
+  useEffect(() => {
+    fetchFilterOptions();
+  }, []);
+
+  // Fetch teachers when filters or page change
   useEffect(() => {
     fetchTeachers();
-    fetchFilterOptions();
   }, [filters, pagination.page]);
 
   useEffect(() => {
@@ -336,25 +341,28 @@ const Teachers = () => {
     setShowAssignModal(true);
     setAssignLoading(false);
     
-    // Always fetch fresh academic options
+    // Always fetch fresh academic options and teacher's current allocations
     try {
-      const [deptRes, cRes, sRes, subRes] = await Promise.all([
+      const [deptRes, cRes, sRes, subRes, allocRes] = await Promise.all([
         axiosInstance.get('/academics/departments'),
         axiosInstance.get('/academics/courses'),
         axiosInstance.get('/academics/semesters'),
-        axiosInstance.get('/academics/subjects')
+        axiosInstance.get('/academics/subjects'),
+        axiosInstance.get('/academics/allocations')
       ]);
 
       const depts = Array.isArray(deptRes.data) ? deptRes.data : (deptRes.data?.data || []);
       const crs = Array.isArray(cRes.data) ? cRes.data : (cRes.data?.data || []);
       const sems = Array.isArray(sRes.data) ? sRes.data : (sRes.data?.data || []);
       const subs = Array.isArray(subRes.data) ? subRes.data : (subRes.data?.data || []);
+      const allAllocs = Array.isArray(allocRes.data) ? allocRes.data : (allocRes.data?.data || []);
 
       const uniqueDepts = Array.from(new Map(depts.map(d => [d.name?.trim(), d])).values()).filter(d => d.name);
       setDepartments(uniqueDepts);
       setCourses(crs);
       setSemesters(sems);
       setSubjects(subs);
+      setTeacherAllocations(allAllocs.filter(a => String(a.teacher) === String(teacher._id)));
 
       // Smart match teacher's department(s) with available departments or courses
       const teacherDepts = (teacher.department || '')
@@ -384,6 +392,16 @@ const Teachers = () => {
     }
   };
 
+  const handleRemoveTeacherAllocation = async (allocationId) => {
+    try {
+      await axiosInstance.delete(`/academics/allocations/${allocationId}`);
+      setTeacherAllocations(prev => prev.filter(a => a._id !== allocationId));
+      toast.success('Class allocation removed');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to remove allocation');
+    }
+  };
+
   const handleAssignSubmit = async (e) => {
     e.preventDefault();
     if (!assignFormData.course || !assignFormData.semester || !assignFormData.subject) {
@@ -399,6 +417,10 @@ const Teachers = () => {
         subject: assignFormData.subject,
         status: 'Active'
       });
+      if (res.data?.createdCount === 0) {
+        toast.error(res.data?.message || 'Selected subject is already assigned to this teacher');
+        return;
+      }
       toast.success(res.data?.message || `Subject successfully assigned to ${allocatingTeacher.name}`);
       setShowAssignModal(false);
       setAssignFormData({});
@@ -1787,6 +1809,32 @@ const Teachers = () => {
                 <p className="text-sm text-gray-600 font-medium">Teacher: <span className="text-primary font-bold">{allocatingTeacher.name}</span></p>
               </div>
 
+              {teacherAllocations.length > 0 && (
+                <div className="bg-emerald-50/50 border border-emerald-100 rounded-lg p-3">
+                  <p className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider mb-2">
+                    Currently Assigned Classes ({teacherAllocations.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                    {teacherAllocations.map((alloc) => (
+                      <span
+                        key={alloc._id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-emerald-200 text-[11px] font-semibold text-gray-700"
+                      >
+                        <span>{alloc.courseName} • Sem {alloc.semester} • {alloc.subjectName}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveTeacherAllocation(alloc._id)}
+                          className="text-gray-400 hover:text-red-500 transition-colors"
+                          title="Unassign"
+                        >
+                          <X size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1.5">Department / Course Type</label>
                 <select 
@@ -1890,11 +1938,18 @@ const Teachers = () => {
                       return true;
                     });
 
-                    return filteredSubjects.map(s => (
-                      <option key={s._id} value={s._id}>
-                        {s.name} {s.code ? `(${s.code})` : ''} - Sem {s.semester}
-                      </option>
-                    ));
+                    return filteredSubjects.map(s => {
+                      const alreadyAssigned = teacherAllocations.some(
+                        a => String(a.course) === String(assignFormData.course) &&
+                          Number(a.semester) === selectedSem &&
+                          String(a.subject) === String(s._id)
+                      );
+                      return (
+                        <option key={s._id} value={s._id} disabled={alreadyAssigned}>
+                          {s.name} {s.code ? `(${s.code})` : ''} - Sem {s.semester}{alreadyAssigned ? ' (Already Assigned)' : ''}
+                        </option>
+                      );
+                    });
                   })()}
                 </select>
                 {assignFormData.course && (() => {

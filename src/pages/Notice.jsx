@@ -57,6 +57,7 @@ const Notice = () => {
   const [filterStatus, setFilterStatus] = useState('All Status');
   const [searchQuery, setSearchQuery] = useState('');
   const searchTimeout = useRef(null);
+  const didMountSearchRef = useRef(false);
 
   const uniqueCourses = Array.from(new Set((courses || []).map(c => c.name?.trim()).filter(Boolean)));
 
@@ -86,6 +87,10 @@ const Notice = () => {
 
   useEffect(() => {
     if (!canViewNoticesPage) return;
+    if (!didMountSearchRef.current) {
+      didMountSearchRef.current = true;
+      return;
+    }
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     searchTimeout.current = setTimeout(() => {
       setPagination(prev => ({ ...prev, page: 1 }));

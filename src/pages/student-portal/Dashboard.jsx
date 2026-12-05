@@ -149,9 +149,13 @@ const StudentDashboard = () => {
                 </span>
               )}
               {stats.totalClasses > 0 && (
-                <span className="bg-emerald-400/30 text-emerald-100 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-300/30">
-                  Attendance: {stats.attendancePercentage}% ({stats.presentClasses}/{stats.totalClasses})
-                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/attendance')}
+                  className="bg-emerald-400/30 hover:bg-emerald-400/45 transition-colors text-emerald-100 text-[11px] font-bold px-3 py-1 rounded-full border border-emerald-300/30 cursor-pointer"
+                >
+                  Attendance: {stats.attendancePercentage}% ({stats.attendedClasses ?? stats.presentClasses}/{stats.totalClasses}) →
+                </button>
               )}
             </div>
           </div>
@@ -179,7 +183,7 @@ const StudentDashboard = () => {
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 mt-0.5">
-                Dynamic attendance verification for <strong className="text-gray-700">{profile?.branch || 'Your Branch'}</strong> • Sem <strong className="text-gray-700">{String(currentClass?.semester || profile?.semester || '1').replace(/^Sem\s*/i, '')}</strong> • Section <strong className="text-gray-700">{currentClass?.section || profile?.section || 'A'}</strong>
+                Dynamic attendance verification for <strong className="text-gray-700">{profile?.branch || 'Your Branch'}</strong> • Sem <strong className="text-gray-700">{String(currentClass?.semester || profile?.semester || '1').replace(/^Sem\s*/i, '')}</strong>
               </p>
             </div>
           </div>
@@ -251,9 +255,6 @@ const StudentDashboard = () => {
                   <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700">
                     Semester {currentClass.semester}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700">
-                    Section {currentClass.section || 'A'}
-                  </span>
                 </div>
                 <h3 className="text-xl md:text-2xl font-black text-gray-800 leading-tight">
                   {currentClass.subjectName}
@@ -265,7 +266,7 @@ const StudentDashboard = () => {
               </div>
 
               {/* Verification Badges Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 <div className="p-2.5 rounded-xl bg-gray-50/70 border border-gray-100">
                   <p className="text-[10px] text-gray-400 font-bold uppercase">Enrolled Branch</p>
                   <p className="text-[12px] font-bold text-gray-800 truncate">{currentClass.branch}</p>
@@ -273,10 +274,6 @@ const StudentDashboard = () => {
                 <div className="p-2.5 rounded-xl bg-gray-50/70 border border-gray-100">
                   <p className="text-[10px] text-gray-400 font-bold uppercase">Academic Sem</p>
                   <p className="text-[12px] font-bold text-gray-800">Sem {currentClass.semester}</p>
-                </div>
-                <div className="p-2.5 rounded-xl bg-gray-50/70 border border-gray-100">
-                  <p className="text-[10px] text-gray-400 font-bold uppercase">Class Section</p>
-                  <p className="text-[12px] font-bold text-gray-800">Section {currentClass.section || 'A'}</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-gray-50/70 border border-gray-100">
                   <p className="text-[10px] text-gray-400 font-bold uppercase">Student ID</p>
@@ -379,7 +376,16 @@ const StudentDashboard = () => {
       </div>
 
       {/* ── Key Stats ─────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <StatCard
+          label="My Attendance"
+          value={`${stats.attendancePercentage || 0}%`}
+          sub={`${stats.attendedClasses ?? stats.presentClasses ?? 0}/${stats.totalClasses || 0} classes • View History`}
+          icon={ShieldCheck}
+          colorClass="text-primary"
+          bgClass="bg-primary/10"
+          onClick={() => navigate('/student/attendance')}
+        />
         <StatCard
           label="Pending Assignments"
           value={stats.pendingAssignments || 0}
@@ -387,6 +393,7 @@ const StudentDashboard = () => {
           icon={FileText}
           colorClass="text-amber-600"
           bgClass="bg-amber-50"
+          onClick={() => navigate('/student/assignments')}
         />
         <StatCard
           label="Submitted"
@@ -395,6 +402,7 @@ const StudentDashboard = () => {
           icon={CheckCircle}
           colorClass="text-emerald-600"
           bgClass="bg-emerald-50"
+          onClick={() => navigate('/student/assignments')}
         />
         <StatCard
           label="Study Materials"
@@ -403,6 +411,7 @@ const StudentDashboard = () => {
           icon={BookOpen}
           colorClass="text-blue-500"
           bgClass="bg-blue-50"
+          onClick={() => navigate('/student/materials')}
         />
         <StatCard
           label="Branch"
@@ -411,6 +420,7 @@ const StudentDashboard = () => {
           icon={User}
           colorClass="text-gray-500"
           bgClass="bg-gray-50"
+          onClick={() => navigate('/student/profile')}
         />
       </div>
 

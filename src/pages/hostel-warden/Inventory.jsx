@@ -255,8 +255,10 @@ const Inventory = () => {
                   <td className="py-3 px-6">
                     {item.roomId ? (
                       <div>
-                        <p className="text-[12px] font-bold text-gray-700">{item.roomId.blockName}</p>
-                        <p className="text-[11px] text-gray-500 font-semibold">Room {item.roomId.roomNumber}</p>
+                        {item.roomId.blockName && (
+                          <p className="text-[12px] font-bold text-gray-700">{item.roomId.blockName}</p>
+                        )}
+                        <p className="text-[12px] text-gray-700 font-semibold">Room {item.roomId.roomNumber}</p>
                       </div>
                     ) : (
                       <span className="text-[12px] text-gray-500 font-medium italic">General / Storage</span>
@@ -351,7 +353,7 @@ const Inventory = () => {
                     className="w-full p-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary">
                     <option value="">General Storage</option>
                     {rooms.map(r => (
-                      <option key={r._id} value={r._id}>{r.blockName} - Room {r.roomNumber}</option>
+                      <option key={r._id} value={r._id}>{r.blockName ? `${r.blockName} - ` : ''}Room {r.roomNumber}</option>
                     ))}
                   </select>
                 </div>

@@ -23,7 +23,7 @@ const getModulesList = () => [
   // ── CORE MODULES (ACTIVE & UNLOCKED) ──
   {
     id: 'admissions',
-    name: 'Admissions & Onboarding',
+    name: 'Enrollment & Onboarding',
     category: 'Core',
     isLocked: false,
     icon: Users,
@@ -650,8 +650,8 @@ const Reports = () => {
   return (
     <div className="flex flex-col gap-5 font-['Inter'] pb-10">
       
-      {/* ── 1. AI BASED REPORTING HERO HEADER (Matching Image) ──────────────── */}
-      <div className="bg-gradient-to-r from-white via-sky-50/40 to-blue-50/30 rounded-3xl p-6 md:p-8 border border-sky-100 shadow-sm relative overflow-hidden">
+      {/* ── 1. REPORTING HERO HEADER ─────────────────────────────────────────── */}
+      <div className="bg-gradient-to-r from-white via-sky-50/40 to-blue-50/30 rounded-2xl p-5 md:p-6 border border-sky-100 shadow-sm relative overflow-hidden">
         
         {/* Background neural blur accents */}
         <div className="absolute -top-12 -right-12 w-64 h-64 bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />
@@ -709,59 +709,6 @@ const Reports = () => {
               Live Refresh
             </button>
           </div>
-        </div>
-
-        {/* ── 6 AI Pillars Grid (Exact from Image) ─────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mt-6 pt-6 border-t border-sky-100/80">
-          
-          <div className="bg-white/80 p-3 rounded-xl border border-sky-100 shadow-2xs hover:border-blue-300 transition-all">
-            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center mb-1.5">
-              <TrendingUp size={16} />
-            </div>
-            <h4 className="text-[12px] font-bold text-slate-800 leading-tight">Smart Analytics</h4>
-            <p className="text-[10px] text-slate-500 mt-0.5">Instant insights</p>
-          </div>
-
-          <div className="bg-white/80 p-3 rounded-xl border border-sky-100 shadow-2xs hover:border-emerald-300 transition-all">
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center mb-1.5">
-              <FileText size={16} />
-            </div>
-            <h4 className="text-[12px] font-bold text-slate-800 leading-tight">Automated Reports</h4>
-            <p className="text-[10px] text-slate-500 mt-0.5">Generate reports</p>
-          </div>
-
-          <div className="bg-white/80 p-3 rounded-xl border border-sky-100 shadow-2xs hover:border-purple-300 transition-all">
-            <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center mb-1.5">
-              <PieIcon size={16} />
-            </div>
-            <h4 className="text-[12px] font-bold text-slate-800 leading-tight">Data Visualization</h4>
-            <p className="text-[10px] text-slate-500 mt-0.5">Interactive charts</p>
-          </div>
-
-          <div className="bg-white/80 p-3 rounded-xl border border-sky-100 shadow-2xs hover:border-amber-300 transition-all">
-            <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center mb-1.5">
-              <Brain size={16} />
-            </div>
-            <h4 className="text-[12px] font-bold text-slate-800 leading-tight">Predictive Insights</h4>
-            <p className="text-[10px] text-slate-500 mt-0.5">Find trends</p>
-          </div>
-
-          <div className="bg-white/80 p-3 rounded-xl border border-sky-100 shadow-2xs hover:border-rose-300 transition-all">
-            <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center mb-1.5">
-              <AlertTriangle size={16} />
-            </div>
-            <h4 className="text-[12px] font-bold text-slate-800 leading-tight">Anomaly Detection</h4>
-            <p className="text-[10px] text-slate-500 mt-0.5">Detect issues</p>
-          </div>
-
-          <div className="bg-white/80 p-3 rounded-xl border border-sky-100 shadow-2xs hover:border-cyan-300 transition-all">
-            <div className="w-7 h-7 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center mb-1.5">
-              <Clock size={16} />
-            </div>
-            <h4 className="text-[12px] font-bold text-slate-800 leading-tight">Real-time Reports</h4>
-            <p className="text-[10px] text-slate-500 mt-0.5">Live updates</p>
-          </div>
-
         </div>
       </div>
 
@@ -880,13 +827,6 @@ const Reports = () => {
                 );
               })}
             </div>
-          </div>
-
-          <div className="mt-auto pt-3 px-2 border-t border-gray-100 text-[11px] text-gray-400">
-            <p className="font-medium flex items-center gap-1.5">
-              <Sparkles size={12} className="text-amber-500" />
-              Upgrade to unlock Hostel, Library & Mess intelligence.
-            </p>
           </div>
         </div>
 
@@ -1305,38 +1245,7 @@ const Reports = () => {
                 </div>
               </div>
 
-              {/* ── 3. AI Generated Executive Intelligence Card ──────────────── */}
-              {hasGenerated && processedData.length > 0 && (
-                <div className="p-4 bg-gradient-to-r from-blue-50/60 via-slate-50 to-emerald-50/50 border-b border-gray-100">
-                  <div className="flex items-center gap-2 mb-2.5">
-                    <div className="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center">
-                      <Sparkles size={12} />
-                    </div>
-                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-slate-800 font-['Outfit']">
-                      AI Generated Executive Insights
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {aiGeneratedInsights.map((insight, idx) => {
-                      const Icon = insight.icon;
-                      return (
-                        <div key={idx} className="bg-white p-3 rounded-xl border border-slate-200/80 shadow-2xs flex items-start gap-2.5">
-                          <div className={`p-1.5 rounded-lg flex-shrink-0 ${insight.color}`}>
-                            <Icon size={14} />
-                          </div>
-                          <div>
-                            <h5 className="text-[11.5px] font-bold text-slate-800">{insight.title}</h5>
-                            <p className="text-[11px] text-slate-500 leading-snug mt-0.5">{insight.desc}</p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* ── 4. Main Body: Chart View OR Table View ───────────────────── */}
+              {/* ── Main Body: Chart View OR Table View ─────────────────────── */}
               <div className="flex-1 overflow-auto p-4 custom-scrollbar">
                 
                 {/* Visualizer View */}

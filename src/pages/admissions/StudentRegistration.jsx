@@ -20,10 +20,9 @@ const StudentRegistration = () => {
 
   // Dynamic dropdowns
   const [semesters, setSemesters] = useState([]);
-  const [sections, setSections] = useState([]);
 
   const [regForm, setRegForm] = useState({
-    enrollNo: '', studentId: '', rollNo: '', semester: '', section: ''
+    enrollNo: '', studentId: '', rollNo: '', semester: ''
   });
 
   const fetchAdmissions = async () => {
@@ -46,12 +45,10 @@ const StudentRegistration = () => {
   const fetchAcademics = async () => {
     try {
       const token = localStorage.getItem('admin_token');
-      const [semRes, secRes] = await Promise.all([
-        axios.get(`${import.meta.env.VITE_API_URL}/academics/semesters`, { headers: { Authorization: `Bearer ${token}` } }),
-        axios.get(`${import.meta.env.VITE_API_URL}/academics/sections`, { headers: { Authorization: `Bearer ${token}` } })
-      ]);
+      const semRes = await axios.get(`${import.meta.env.VITE_API_URL}/academics/semesters`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setSemesters(semRes.data.data || semRes.data || []);
-      setSections(secRes.data.data || secRes.data || []);
     } catch (error) {
       console.error('Error fetching academics', error);
     }
@@ -69,8 +66,7 @@ const StudentRegistration = () => {
       enrollNo: admission.enrollNo || '',
       studentId: admission.studentId || '',
       rollNo: admission.rollNo || '',
-      semester: admission.semester || (semesters.length > 0 ? semesters[0].semesterNumber : ''),
-      section: admission.section || (sections.length > 0 ? sections[0].name : '')
+      semester: admission.semester || (semesters.length > 0 ? semesters[0].semesterNumber : '')
     });
     setShowModal(true);
   };
@@ -113,13 +109,13 @@ const StudentRegistration = () => {
       {/* Header */}
       <div className="p-6 border-b border-gray-100">
         <h2 className="text-[18px] font-bold text-gray-800">Student Registration</h2>
-        <p className="text-[12px] text-gray-500 mt-0.5">Generate student IDs and enrollment numbers after admission approval</p>
+        <p className="text-[12px] text-gray-500 mt-0.5">Generate student IDs and enrollment numbers after enrollment approval</p>
       </div>
 
       {/* Summary Cards */}
       <div className="px-6 py-4 border-b border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
-          { label: 'Total Admitted', value: totalAdmitted, icon: Users, color: 'bg-blue-50 text-blue-700' },
+          { label: 'Total Enrolled', value: totalAdmitted, icon: Users, color: 'bg-blue-50 text-blue-700' },
           { label: 'Registered', value: registered, icon: UserCheck, color: 'bg-green-50 text-green-700' },
           { label: 'Pending Registration', value: pending, icon: ClipboardList, color: 'bg-orange-50 text-orange-700' },
         ].map(card => (
@@ -160,7 +156,7 @@ const StudentRegistration = () => {
               <BookOpen size={40} className="mx-auto text-gray-300 mb-3" />
               <p className="text-gray-500 text-[13px] font-medium">
                 {admissions.length === 0 
-                  ? 'No admitted students found. Approve admissions first.' 
+                  ? 'No enrolled students found. Approve enrollments first.' 
                   : 'No students match the current filter.'}
               </p>
             </div>
@@ -169,7 +165,7 @@ const StudentRegistration = () => {
               <table className="w-full text-left border-collapse min-w-[1200px]">
                 <thead>
                   <tr className="bg-gray-50 border-b border-gray-100">
-                    {['App No.','Student Name','Course','Session','Sem','Sec','Enroll No.','Student ID','Roll No.','Status','Actions'].map(h => (
+                    {['App No.','Student Name','Course','Session','Sem','Enroll No.','Student ID','Roll No.','Status','Actions'].map(h => (
                       <th key={h} className="py-2.5 px-3 text-[12px] font-bold text-gray-700 whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
@@ -190,9 +186,8 @@ const StudentRegistration = () => {
                         </div>
                       </td>
                       <td className="py-2 px-3 text-[12px] font-medium text-gray-700 whitespace-nowrap">{r.course}</td>
-                      <td className="py-2 px-3 text-[11px] text-gray-600 whitespace-nowrap">{r.academicSession || '-'}</td>
+                      <td className="py-2 px-3 text-[11px] text-gray-600 whitespace-nowrap">{r.session || r.academicSession || '-'}</td>
                       <td className="py-2 px-3 text-[11px] text-gray-600 whitespace-nowrap">{r.semester || '-'}</td>
-                      <td className="py-2 px-3 text-[11px] text-gray-600 whitespace-nowrap">{r.section || '-'}</td>
                       <td className="py-2 px-3 whitespace-nowrap">
                         {r.enrollNo ? <span className="text-[12px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">{r.enrollNo}</span> : <span className="text-gray-400">-</span>}
                       </td>
@@ -263,7 +258,7 @@ const StudentRegistration = () => {
                     { label: 'App No.', value: selectedAdmission.appNo },
                     { label: 'Mobile', value: selectedAdmission.mobile },
                     { label: 'Category', value: selectedAdmission.category || 'General' },
-                    { label: 'Session', value: selectedAdmission.academicSession || '-' },
+                    { label: 'Session', value: selectedAdmission.session || selectedAdmission.academicSession || '-' },
                   ].map(item => (
                     <div key={item.label}>
                       <p className="text-[11px] font-bold text-blue-600 uppercase tracking-wider mb-0.5">{item.label}</p>
@@ -306,19 +301,6 @@ const StudentRegistration = () => {
                   >
                     <option value="">Select Semester</option>
                     {semesters.map(s => <option key={s._id || s.semesterNumber} value={s.semesterNumber}>Semester {s.semesterNumber}</option>)}
-                  </select>
-                </div>
-
-                {/* Dynamic Sections Dropdown */}
-                <div>
-                  <label className="block text-[12px] font-bold text-gray-700 mb-1.5">Section</label>
-                  <select
-                    value={regForm.section}
-                    onChange={e => setRegForm({ ...regForm, section: e.target.value })}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    <option value="">Select Section</option>
-                    {sections.map(s => <option key={s._id || s.name} value={s.name}>{s.name}</option>)}
                   </select>
                 </div>
               </div>

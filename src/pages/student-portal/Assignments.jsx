@@ -112,7 +112,6 @@ const Assignments = () => {
                       <span className="inline-block px-2.5 py-0.5 bg-blue-50 text-blue-700 text-[11px] font-bold rounded-md">{item.subject || 'Subject'}</span>
                       <span className="inline-block px-2 py-0.5 bg-gray-100 text-gray-600 text-[10px] font-semibold rounded-md">{item.branch || item.course}</span>
                       <span className="inline-block px-2 py-0.5 bg-purple-50 text-purple-700 text-[10px] font-semibold rounded-md">{item.semester}</span>
-                      {item.section && <span className="inline-block px-2 py-0.5 bg-amber-50 text-amber-700 text-[10px] font-semibold rounded-md">Sec {item.section}</span>}
                     </div>
                     <h4 className="font-bold text-gray-800 text-[15px] leading-tight line-clamp-2">{item.title}</h4>
                     {item.description && (

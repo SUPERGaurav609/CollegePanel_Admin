@@ -16,12 +16,12 @@ const Admissions = () => {
     { label: 'Pending Follow-ups', value: '156', icon: 'Clock', color: 'bg-orange-50', iconColor: 'text-orange-500' },
     { label: 'Total Applications', value: '892', icon: 'FileText', color: 'bg-purple-50', iconColor: 'text-purple-500' },
     { label: 'Pending Applications', value: '234', icon: 'AlertCircle', color: 'bg-yellow-50', iconColor: 'text-yellow-600' },
-    { label: 'Approved Admissions', value: '567', icon: 'CheckCircle', color: 'bg-emerald-50', iconColor: 'text-emerald-500' },
+    { label: 'Approved Enrollments', value: '567', icon: 'CheckCircle', color: 'bg-emerald-50', iconColor: 'text-emerald-500' },
     { label: 'Rejected Applications', value: '45', icon: 'XCircle', color: 'bg-red-50', iconColor: 'text-red-500' },
     { label: 'Document Verification Pending', value: '89', icon: 'FileText', color: 'bg-indigo-50', iconColor: 'text-indigo-500' },
-    { label: 'Fee Pending Admissions', value: '123', icon: 'DollarSign', color: 'bg-pink-50', iconColor: 'text-pink-500' },
+    { label: 'Fee Pending Enrollments', value: '123', icon: 'DollarSign', color: 'bg-pink-50', iconColor: 'text-pink-500' },
     { label: 'Available Seats', value: '234', icon: 'Zap', color: 'bg-cyan-50', iconColor: 'text-cyan-500' },
-    { label: 'Cancelled Admissions', value: '12', icon: 'XCircle', color: 'bg-rose-50', iconColor: 'text-rose-500' },
+    { label: 'Cancelled Enrollments', value: '12', icon: 'XCircle', color: 'bg-rose-50', iconColor: 'text-rose-500' },
   ];
 
   // Enquiries Data
@@ -59,7 +59,7 @@ const Admissions = () => {
     return colors[status] || 'bg-gray-100 text-gray-700';
   };
 
-  const tabs = ['Dashboard', 'Enquiries', 'Follow-ups', 'Applications', 'New Admission', 'Document Verification', 'Student Registration', 'Seat Management', 'Admission Approval', 'Admission Cancellation', 'Reports'];
+  const tabs = ['Dashboard', 'Enquiries', 'Follow-ups', 'Applications', 'New Enrollment', 'Document Verification', 'Student Registration', 'Seat Management', 'Enrollment Approval', 'Enrollment Cancellation', 'Reports'];
 
   return (
     <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 flex flex-col h-full font-['Inter']">
@@ -247,7 +247,7 @@ const Admissions = () => {
       )}
 
       {/* Other Tabs - Coming Soon */}
-      {['New Admission', 'Document Verification', 'Student Registration', 'Seat Management', 'Admission Approval', 'Admission Cancellation', 'Reports'].includes(activeTab) && (
+      {['New Enrollment', 'Document Verification', 'Student Registration', 'Seat Management', 'Enrollment Approval', 'Enrollment Cancellation', 'Reports'].includes(activeTab) && (
         <div className="flex-1 flex items-center justify-center text-gray-500 font-medium">
           {activeTab} - Coming Soon
         </div>

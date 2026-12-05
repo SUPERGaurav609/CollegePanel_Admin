@@ -1,7 +1,8 @@
 import { Menu, Plus, Maximize, Bell, Volume2 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
+import { fetchMeLite } from '../utils/sessionCache';
 import { playNotificationSound } from '../context/SocketContext';
 
 
@@ -17,7 +18,34 @@ export const Header = ({ onMenuClick }) => {
 
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const notifRef = useRef(null);
   const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  // Close notification dropdown on route/query change
+  useEffect(() => {
+    setShowNotifications(false);
+  }, [location.pathname, location.search]);
+
+  // Close notification dropdown on outside click or Escape key
+  useEffect(() => {
+    if (!showNotifications) return;
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifications(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showNotifications]);
 
   useEffect(() => {
     const syncAdminInfo = () => {
@@ -32,9 +60,9 @@ export const Header = ({ onMenuClick }) => {
     // Fetch live college logo/profile if user's primary avatar is not yet cached in localStorage
     const needsAvatarFetch = userRole === 'college_admin' ? !adminInfo.collegeLogo : !adminInfo.profilePhoto;
     if (needsAvatarFetch) {
-      axiosInstance.get('/college-admin/me')
-        .then((res) => {
-          const data = res.data || {};
+      fetchMeLite()
+        .then((data) => {
+          if (!data) return;
           const logo = data.collegeDetails?.collegeLogo || data.collegeLogo || '';
           const photo = data.profilePhoto || '';
           if (logo || photo || data.name || data.collegeName) {
@@ -87,8 +115,12 @@ export const Header = ({ onMenuClick }) => {
     window.addEventListener('notices_updated', handleNewNotification);
     window.addEventListener('student_content_updated', handleNewNotification);
 
-    // Synchronize unread badge periodically every 20 seconds
-    const interval = setInterval(fetchNotifications, 20000);
+    // Gentle fallback sync every 60s when visible (socket events handle instant updates)
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchNotifications();
+      }
+    }, 60000);
 
     return () => {
       window.removeEventListener('live-notification', handleNewNotification);
@@ -129,7 +161,15 @@ export const Header = ({ onMenuClick }) => {
     }
     if (type === 'complaint') {
       if (isStudentUser) return '/student/complaints';
-      if (isTeacherUser) return '/teacher-portal/complaints';
+      if (isTeacherUser) {
+        return n.link && n.link.startsWith('/teacher-portal/')
+          ? n.link
+          : '/teacher-portal/complaints?tab=student-complaints';
+      }
+      if (roleLower.includes('warden')) return '/hostel-warden/complaints';
+      if (roleLower === 'mess manager' || roleLower === 'mess') return '/mess/complaints';
+      if (roleLower === 'librarian') return '/library/complaints';
+      if (n.link && n.link.includes('complaint')) return n.link;
       return '/complaints';
     }
     if (type.includes('hostel')) {
@@ -222,15 +262,15 @@ export const Header = ({ onMenuClick }) => {
         return { title: `Good Morning, ${userName.split(' ')[0]}!`, subtitle: "Here's your latest overview." };
       case '/admissions':
       case '/admissions/dashboard':
-        return { title: 'Admissions Dashboard', subtitle: 'Admissions > Dashboard', isBreadcrumb: true };
+        return { title: 'Enrollment Dashboard', subtitle: 'Enrollment > Dashboard', isBreadcrumb: true };
       case '/admissions/applications':
-        return { title: 'Pending Applications', subtitle: 'Admissions > Pending Applications', isBreadcrumb: true };
+        return { title: 'Pending Applications', subtitle: 'Enrollment > Pending Applications', isBreadcrumb: true };
       case '/admissions/approved':
-        return { title: 'Approved Applications', subtitle: 'Admissions > Approved Students', isBreadcrumb: true };
+        return { title: 'Approved Applications', subtitle: 'Enrollment > Approved Students', isBreadcrumb: true };
       case '/admissions/rejected':
-        return { title: 'Rejected Applications', subtitle: 'Admissions > Rejected Students', isBreadcrumb: true };
+        return { title: 'Rejected Applications', subtitle: 'Enrollment > Rejected Students', isBreadcrumb: true };
       case '/admissions/reports':
-        return { title: 'Admission Reports', subtitle: 'Admissions > Reports Center', isBreadcrumb: true };
+        return { title: 'Enrollment Reports', subtitle: 'Enrollment > Reports Center', isBreadcrumb: true };
       case '/students':
         return { title: 'Students', subtitle: 'Home > Students', isBreadcrumb: true };
       case '/academics':
@@ -260,6 +300,8 @@ export const Header = ({ onMenuClick }) => {
         return { title: 'Penalties & Fines', subtitle: 'Library > Fines Management', isBreadcrumb: true };
       case '/library/lost-damaged':
         return { title: 'Lost & Damaged Books', subtitle: 'Library > Lost / Damaged Registry', isBreadcrumb: true };
+      case '/library/complaints':
+        return { title: 'Library Complaints', subtitle: 'Library > Complaints', isBreadcrumb: true };
       case '/library/reports':
         return { title: 'Library Reports', subtitle: 'Library > Reports & Analytics', isBreadcrumb: true };
       case '/hostel':
@@ -337,7 +379,8 @@ export const Header = ({ onMenuClick }) => {
       case '/student/dashboard':
         return { title: `Welcome, ${userName.split(' ')[0]}!`, subtitle: 'Student Portal Dashboard', isBreadcrumb: true };
       case '/student/attendance':
-        return { title: 'My Attendance', subtitle: 'Student Portal > Attendance', isBreadcrumb: true };
+      case '/student-portal/attendance':
+        return { title: 'My Attendance & Performance', subtitle: 'Student Portal > Attendance', isBreadcrumb: true };
       case '/student/assignments':
         return { title: 'My Assignments', subtitle: 'Student Portal > Assignments', isBreadcrumb: true };
       case '/student/materials':
@@ -385,7 +428,7 @@ export const Header = ({ onMenuClick }) => {
         </button>
 
         {/* Notifications Dropdown */}
-        <div className="relative">
+        <div className="relative" ref={notifRef}>
           <button 
             onClick={() => setShowNotifications(!showNotifications)}
             className="relative text-gray-500 hover:text-gray-700 transition-colors p-2 rounded-xl hover:bg-gray-100 cursor-pointer"

@@ -4,6 +4,13 @@ import toast from 'react-hot-toast';
 import { GraduationCap, CheckCircle, MapPin, User, Users, BookOpen, ChevronRight, Check, UploadCloud, FileText, Eye, Copy } from 'lucide-react';
 import axios from 'axios';
 import { getAssetUrl } from '../../utils/axiosInstance';
+import { fetchPublicFormOptions, readCachedPublicOptions } from '../../utils/publicFormPrefetch';
+
+const normalizeAdmissionOptions = (data = {}) => ({
+  ...data,
+  branches: Array.from(new Set((data.branches || []).map(b => b?.trim()).filter(Boolean))),
+  courses: Array.from(new Set((data.courses || []).map(c => c?.trim()).filter(Boolean)))
+});
 
 const PublicAdmissionForm = () => {
   const { collegeId } = useParams();
@@ -12,37 +19,35 @@ const PublicAdmissionForm = () => {
   const [loading, setLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
 
-  const [formOptions, setFormOptions] = useState({
-    collegeName: '',
-    collegeLogo: '',
-    branches: [],
-    branchCourseMap: [],
-    sessions: [],
-    years: [],
-    courses: []
+  const [formOptions, setFormOptions] = useState(() => {
+    const cached = readCachedPublicOptions('admission', collegeId);
+    if (cached) return normalizeAdmissionOptions(cached);
+    return {
+      collegeName: '',
+      collegeLogo: '',
+      branches: [],
+      branchCourseMap: [],
+      sessions: [],
+      years: ['1st Year', '2nd Year', '3rd Year', '4th Year'],
+      courses: []
+    };
   });
 
   useEffect(() => {
-    if (collegeId) {
-      axios.get(`${import.meta.env.VITE_API_URL}/admissions/public/${collegeId}/form-options`)
-        .then(res => {
-          const data = res.data || {};
-          setFormOptions({
-            ...data,
-            branches: Array.from(new Set((data.branches || []).map(b => b?.trim()).filter(Boolean))),
-            courses: Array.from(new Set((data.courses || []).map(c => c?.trim()).filter(Boolean)))
-          });
-        })
-        .catch(err => {
-          console.error('Error fetching options', err);
-          toast.error(err.response?.data?.message || 'Unable to load admission form options');
-        });
-    }
+    if (!collegeId) return;
+    fetchPublicFormOptions('admission', collegeId)
+      .then((data) => {
+        setFormOptions(normalizeAdmissionOptions(data));
+      })
+      .catch(err => {
+        console.error('Error fetching options', err);
+        toast.error(err.response?.data?.message || 'Unable to load enrollment form options');
+      });
   }, [collegeId]);
 
   const [formData, setFormData] = useState({
     name: '', dob: '', gender: 'Male', mobile: '', email: '',
-    aadhaar: '', category: 'General', bloodGroup: '', religion: '',
+    aadhaar: '', category: 'General', bloodGroup: '',
     parentName: '', fatherMobile: '', fatherOccupation: '',
     motherName: '', motherMobile: '', motherOccupation: '',
     currentAddress: '', city: '', state: '', pincode: '',
@@ -116,7 +121,7 @@ const PublicAdmissionForm = () => {
     const loginLink = window.location.origin + '/login';
     const message = `🎓 Welcome to the Student Portal!
 
-Your registration has been successfully submitted. You can now log in to track your admission status.
+Your registration has been successfully submitted. You can now log in to track your enrollment status.
 
 🔐 Login Credentials:
 Username: ${appNo}
@@ -164,7 +169,7 @@ Password: ${formData.dob}
               Student Portal Access
             </h3>
             <p className="text-sm text-gray-600 mb-3 leading-relaxed">
-              You can track your admission status and access your dashboard by logging into the Student Portal.
+              You can track your enrollment status and access your dashboard by logging into the Student Portal.
             </p>
             <ul className="text-sm text-gray-600 space-y-2 mb-4">
               <li className="flex items-start gap-2">
@@ -226,9 +231,9 @@ Password: ${formData.dob}
           {formOptions.collegeName ? formOptions.collegeName.toUpperCase() : 'DIGICAMPUSPRO'}
         </h1>
         <h2 className="text-lg md:text-xl font-bold text-gray-800">
-          Student Registration & Admission Portal
+          Student Enrollment &amp; Registration Portal
         </h2>
-        <p className="text-gray-500 font-medium text-sm mt-1">Fill out the form below to complete your admission registration</p>
+        <p className="text-gray-500 font-medium text-sm mt-1">Fill out the form below to complete your enrollment registration</p>
       </div>
 
       <div className="max-w-3xl w-full">
@@ -289,10 +294,6 @@ Password: ${formData.dob}
                 <div>
                   <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">Blood Group</label>
                   <input type="text" name="bloodGroup" value={formData.bloodGroup} onChange={handleChange} placeholder="e.g. O+" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
-                </div>
-                <div>
-                  <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">Religion</label>
-                  <input type="text" name="religion" value={formData.religion} onChange={handleChange} placeholder="Religion" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-[13px] focus:outline-none focus:bg-white focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" />
                 </div>
               </div>
             </div>

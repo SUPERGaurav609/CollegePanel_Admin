@@ -84,14 +84,14 @@ const AdmissionApproval = () => {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm flex flex-col h-full font-['Inter'] relative">
       <div className="p-6 border-b border-gray-100">
-        <h2 className="text-[18px] font-bold text-gray-800">Admission Approval</h2>
-        <p className="text-[12px] text-gray-500 mt-0.5">Track and manage admission approval workflow</p>
+        <h2 className="text-[18px] font-bold text-gray-800">Enrollment Approval</h2>
+        <p className="text-[12px] text-gray-500 mt-0.5">Track and manage enrollment approval workflow</p>
       </div>
 
       <div className="px-6 py-4 border-b border-gray-100 flex flex-wrap justify-between items-center gap-4">
         <div className="flex flex-wrap gap-3 items-center">
           <span className="text-[12px] font-semibold text-gray-600">Workflow:</span>
-          {['Application Submitted','Document Verification','Approval','Admitted'].map((step, idx, arr) => (
+          {['Application Submitted','Document Verification','Approval','Enrolled'].map((step, idx, arr) => (
             <React.Fragment key={step}>
               <span className="text-[11px] bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full font-medium">{step}</span>
               {idx < arr.length - 1 && <span className="text-gray-400 text-[12px]">→</span>}
@@ -147,7 +147,7 @@ const AdmissionApproval = () => {
                         </td>
                         <td className="py-3 px-5">
                           <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${stageColors[app.stage] || 'bg-gray-100 text-gray-700'}`}>
-                            {app.stage}
+                            {app.stage === 'Admitted' ? 'Enrolled' : app.stage}
                           </span>
                         </td>
                         <td className="py-3 px-5">
@@ -174,7 +174,7 @@ const AdmissionApproval = () => {
                                 <button
                                   onClick={() => updateStage(app._id, 'Admitted', 'Confirmed')}
                                   disabled={!docsOk}
-                                  className="p-1.5 bg-green-50 hover:bg-green-100 text-green-600 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" title="Approve & Admit"
+                                  className="p-1.5 bg-green-50 hover:bg-green-100 text-green-600 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed" title="Approve & Enroll"
                                 >
                                   <CheckCircle size={16} />
                                 </button>
@@ -265,7 +265,7 @@ const AdmissionApproval = () => {
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <span className="text-[12px] text-gray-500 font-medium">Session:</span>
-                      <span className="col-span-2 text-[13px] text-gray-800 font-medium">{selectedApp.academicSession || 'N/A'}</span>
+                      <span className="col-span-2 text-[13px] text-gray-800 font-medium">{selectedApp.session || selectedApp.academicSession || 'N/A'}</span>
                     </div>
                   </div>
                 </div>
@@ -312,7 +312,7 @@ const AdmissionApproval = () => {
                     onClick={() => updateStage(selectedApp._id, 'Admitted', 'Confirmed')}
                     className="px-4 py-2 bg-primary hover:bg-primary-hover text-white rounded-lg text-[13px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     title={!allDocVerified(selectedApp) ? 'All documents must be verified first' : 'Approve Application'}>
-                    Approve & Admit
+                    Approve &amp; Enroll
                   </button>
                  </>
                )}
