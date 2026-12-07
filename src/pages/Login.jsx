@@ -1,16 +1,38 @@
 import { useState, useEffect } from 'react';
-import { Eye, EyeOff, ExternalLink } from 'lucide-react';
+import { Eye, EyeOff, ExternalLink, Download, Smartphone, CheckCircle2, X, Monitor, Share2 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { subscribePwaState, triggerPwaInstall } from '../utils/pwaInstall';
 
 const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [pwaState, setPwaState] = useState({ canInstall: false, isInstalled: false, isIos: false, isAndroid: false });
+  const [showInstallHelpModal, setShowInstallHelpModal] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    const unsubscribe = subscribePwaState(setPwaState);
+    return unsubscribe;
+  }, []);
+
+  const handleDownloadApp = async () => {
+    if (pwaState.canInstall) {
+      const res = await triggerPwaInstall();
+      if (res.outcome === 'accepted') {
+        toast.success('App installation started! Check your home screen or desktop.');
+        return;
+      }
+      if (res.outcome === 'dismissed') {
+        return;
+      }
+    }
+    setShowInstallHelpModal(true);
+  };
 
   // If already logged in, redirect to dashboard
   useEffect(() => {
@@ -77,7 +99,7 @@ const Login = () => {
   );
 
   return (
-    <div className="h-screen w-full overflow-hidden flex flex-col md:flex-row bg-[#F8F9FA] font-['Outfit']">
+    <div className="min-h-screen md:h-screen w-full md:overflow-hidden flex flex-col md:flex-row bg-[#F8F9FA] font-['Outfit']">
       
       {/* Left Sidebar Panel */}
       <div className="md:w-[40%] lg:w-[35%] h-full bg-sidebar text-white flex flex-col justify-between relative overflow-hidden hidden md:flex">
@@ -182,8 +204,30 @@ const Login = () => {
             </button>
           </form>
 
+          {/* Download / Install PWA App Option */}
+          <div className="mt-4">
+            {pwaState.isInstalled ? (
+              <div className="w-full py-2.5 px-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[13px] font-semibold flex items-center justify-center gap-2 font-['Inter']">
+                <CheckCircle2 size={16} />
+                DigiCampusPro App Installed
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleDownloadApp}
+                className="w-full py-2.5 px-4 rounded-xl border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary font-semibold text-[13.5px] transition-all flex items-center justify-center gap-2 font-['Inter'] shadow-xs cursor-pointer"
+              >
+                <Download size={16} />
+                Download App
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                  {pwaState.canInstall ? '1-Click Install' : 'Mobile & Desktop'}
+                </span>
+              </button>
+            )}
+          </div>
+
           {/* Footer inside form box */}
-          <div className="mt-6 pt-5 border-t border-gray-100 text-center">
+          <div className="mt-5 pt-4 border-t border-gray-100 text-center">
             <p className="text-gray-400 text-[12.5px] flex items-center justify-center gap-1.5 font-medium">
               Crafted with
               <span className="text-red-500 animate-pulse">♥</span>
@@ -202,6 +246,71 @@ const Login = () => {
         </div>
       </div>
 
+      {/* PWA Install Guide Modal (fallback when browser auto-prompt isn't active) */}
+      {showInstallHelpModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 font-['Inter']">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100">
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3">
+                <img src="/pwa-192x192.png" alt="DigiCampusPro" className="w-11 h-11 rounded-xl border border-gray-200 shadow-xs" />
+                <div>
+                  <h3 className="text-[16px] font-bold text-gray-900 font-['Outfit']">Install DigiCampusPro App</h3>
+                  <p className="text-[12px] text-gray-500">Use like a native app with instant notifications</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInstallHelpModal(false)}
+                className="text-gray-400 hover:text-gray-600 p-1 rounded-lg hover:bg-gray-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-[13px] text-gray-700">
+              {pwaState.isIos ? (
+                <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 space-y-2">
+                  <p className="font-bold text-blue-900 flex items-center gap-1.5">
+                    <Share2 size={15} /> iPhone / iPad (Safari)
+                  </p>
+                  <ol className="list-decimal list-inside space-y-1 text-[12.5px] text-blue-800">
+                    <li>Tap the <strong>Share</strong> icon in Safari bottom bar.</li>
+                    <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+                    <li>Tap <strong>Add</strong> in the top-right corner.</li>
+                  </ol>
+                </div>
+              ) : (
+                <>
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-1.5">
+                    <p className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <Smartphone size={15} /> Android (Chrome / Edge)
+                    </p>
+                    <p className="text-[12.5px] text-emerald-800">
+                      Tap browser menu <strong>⋮</strong> (top-right) and select <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-1.5">
+                    <p className="font-bold text-gray-900 flex items-center gap-1.5">
+                      <Monitor size={15} /> Desktop (Chrome / Edge)
+                    </p>
+                    <p className="text-[12.5px] text-gray-600">
+                      Click the <strong>Install icon</strong> in the browser address bar (or Menu <strong>⋮ → Cast, save, and share → Install page as app</strong>).
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowInstallHelpModal(false)}
+              className="mt-5 w-full bg-primary hover:bg-primary-hover text-white font-semibold py-2.5 rounded-xl text-[13.5px] transition-colors"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
 
     </div>
   );
