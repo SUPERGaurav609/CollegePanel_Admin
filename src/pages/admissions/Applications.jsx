@@ -69,14 +69,10 @@ const Applications = () => {
       setActionLoading(true);
       const token = localStorage.getItem('admin_token');
       
-      // Step 1: Update stage to Admitted
-      await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}`, {
-        stage: 'Admitted',
-        status: 'Approved'
-      }, { headers: { Authorization: `Bearer ${token}` } });
-
-      // Step 2: Register student
-      const regRes = await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}/register`, {}, {
+      // Atomically register student AND mark admission Approved/Admitted in one call
+      const regRes = await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}/register`, {
+        approve: true
+      }, {
         headers: { Authorization: `Bearer ${token}` }
       });
 

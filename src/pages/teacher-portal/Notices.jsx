@@ -6,12 +6,36 @@ import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import ClassSelector from './components/ClassSelector';
 
+const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8'];
+
 const Notices = () => {
   const [selectedClass, setSelectedClass] = useState('');
+  const [classesList, setClassesList] = useState([]);
   const [notices, setNotices] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [noticeForm, setNoticeForm] = useState({ title: '', details: '', targetAudience: 'Specific Course', department: '', dateOfPublishing: '', link: '', pdfs: [], images: [] });
+  const [filterOpts, setFilterOpts] = useState({ courses: [], branches: [] });
+  const [noticeForm, setNoticeForm] = useState({
+    title: '',
+    details: '',
+    targetAudience: 'Specific Course',
+    department: '',
+    targetCourse: '',
+    targetBranch: '',
+    targetSemester: '',
+    dateOfPublishing: '',
+    link: '',
+    pdfs: [],
+    images: []
+  });
+
+  const selectedClassObj = classesList.find(c => c._id === selectedClass) || null;
+
+  useEffect(() => {
+    axiosInstance.get('/students/filters')
+      .then(res => setFilterOpts({ courses: res.data?.courses || [], branches: res.data?.branches || [] }))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (selectedClass) {
@@ -19,12 +43,29 @@ const Notices = () => {
     }
   }, [selectedClass]);
 
+  const openPublishModal = () => {
+    setNoticeForm({
+      title: '',
+      details: '',
+      targetAudience: 'Specific Course',
+      department: selectedClassObj?.department || '',
+      targetCourse: selectedClassObj?.department || '',
+      targetBranch: selectedClassObj?.courseName || '',
+      targetSemester: selectedClassObj?.semester ? (String(selectedClassObj.semester).toLowerCase().includes('sem') ? selectedClassObj.semester : `Sem ${selectedClassObj.semester}`) : '',
+      dateOfPublishing: new Date().toISOString().split('T')[0],
+      link: '',
+      pdfs: [],
+      images: []
+    });
+    setShowModal(true);
+  };
+
   const fetchNotices = async (classId) => {
     setLoading(true);
     try {
       const res = await axiosInstance.get(`/teacher-portal/class/${classId}/notices`);
       setNotices(res.data || []);
-    } catch (error) {
+    } catch {
       toast.error('Failed to load notices');
     } finally {
       setLoading(false);
@@ -39,6 +80,9 @@ const Notices = () => {
       formData.append('details', noticeForm.details);
       formData.append('targetAudience', noticeForm.targetAudience);
       if (noticeForm.department) formData.append('department', noticeForm.department);
+      if (noticeForm.targetCourse) formData.append('targetCourse', noticeForm.targetCourse);
+      if (noticeForm.targetBranch) formData.append('targetBranch', noticeForm.targetBranch);
+      if (noticeForm.targetSemester) formData.append('targetSemester', noticeForm.targetSemester);
       if (noticeForm.link) formData.append('link', noticeForm.link);
       if (noticeForm.dateOfPublishing) formData.append('dateOfPublishing', noticeForm.dateOfPublishing);
 
@@ -53,11 +97,10 @@ const Notices = () => {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       
-      toast.success('Notice published successfully');
+      toast.success('Notice published & push notification sent!');
       setShowModal(false);
-      setNoticeForm({ title: '', details: '', targetAudience: 'Specific Course', department: '', dateOfPublishing: '', link: '', pdfs: [], images: [] });
       fetchNotices(selectedClass);
-    } catch (error) {
+    } catch {
       toast.error('Failed to publish notice');
     }
   };
@@ -78,7 +121,7 @@ const Notices = () => {
         await axiosInstance.delete(`/teacher-portal/class/${selectedClass}/notices/${noticeId}`);
         toast.success('Notice deleted successfully');
         fetchNotices(selectedClass);
-      } catch (error) {
+      } catch {
         toast.error('Failed to delete notice');
       }
     }
@@ -92,15 +135,15 @@ const Notices = () => {
             <Bell size={24} className="text-primary" />
             Class Notices
           </h1>
-          <p className="text-[13px] text-gray-500 font-medium mt-1">Manage announcements for your selected class.</p>
+          <p className="text-[13px] text-gray-500 font-medium mt-1">Publish targeted announcements by class, branch, semester, or to all students.</p>
         </div>
-        <ClassSelector selectedClass={selectedClass} setSelectedClass={setSelectedClass} />
+        <ClassSelector selectedClass={selectedClass} setSelectedClass={setSelectedClass} setClassesList={setClassesList} />
       </div>
 
       <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgb(0,0,0,0.02)] border border-gray-100 p-6 min-h-[400px]">
         <div className="flex justify-end mb-6">
           <button 
-            onClick={() => setShowModal(true)}
+            onClick={openPublishModal}
             disabled={!selectedClass}
             className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg text-sm font-bold shadow-sm flex items-center gap-2 disabled:opacity-50"
           >
@@ -132,8 +175,12 @@ const Notices = () => {
                   <h4 className="font-bold text-gray-800 text-lg">{n.title}</h4>
                   <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-2 py-1 rounded">{new Date(n.createdAt).toLocaleDateString()}</span>
                 </div>
-                <div className="mb-3 text-xs font-semibold text-gray-500 flex items-center gap-2">
+                <div className="mb-3 text-xs font-semibold text-gray-500 flex flex-wrap items-center gap-2">
                   <span className="bg-primary/10 text-primary px-2 py-1 rounded-md">By: {n.postedBy} ({n.postedByRole})</span>
+                  <span className="bg-blue-50 text-blue-700 px-2 py-1 rounded-md">{n.targetAudience}</span>
+                  {n.targetCourse && <span className="bg-gray-100 text-gray-700 px-2 py-1 rounded-md">{n.targetCourse}</span>}
+                  {n.targetBranch && <span className="bg-gray-100 text-gray-700 px-2 py-1 rounded-md">{n.targetBranch}</span>}
+                  {n.targetSemester && <span className="bg-purple-50 text-purple-700 px-2 py-1 rounded-md">{n.targetSemester}</span>}
                 </div>
                 <p className="text-sm text-gray-600 whitespace-pre-wrap mt-2 leading-relaxed">{n.details}</p>
                 
@@ -170,19 +217,85 @@ const Notices = () => {
               <h2 className="font-bold text-lg">Publish Notice</h2>
               <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
             </div>
-            <form onSubmit={handleCreateNotice} className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+            <form onSubmit={handleCreateNotice} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
               <div>
                 <label className="block text-sm font-semibold mb-1 text-gray-700">Notice Title</label>
                 <input type="text" required value={noticeForm.title} onChange={e => setNoticeForm({...noticeForm, title: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 focus:ring-1 focus:ring-primary outline-none" placeholder="E.g., Tomorrow's Test" />
               </div>
               <div>
                 <label className="block text-sm font-semibold mb-1 text-gray-700">Target Audience</label>
-                <select value={noticeForm.targetAudience} onChange={e => setNoticeForm({...noticeForm, targetAudience: e.target.value})} className="w-full border border-gray-200 rounded-lg p-2.5 focus:ring-1 focus:ring-primary outline-none">
-                  <option value="All Students">All Students</option>
-                  <option value="Specific Course">Specific Course</option>
+                <select
+                  value={noticeForm.targetAudience}
+                  onChange={e => {
+                    const aud = e.target.value;
+                    if (aud === 'All Students' || aud === 'All') {
+                      setNoticeForm({ ...noticeForm, targetAudience: aud, targetCourse: '', targetBranch: '', targetSemester: '' });
+                    } else if (aud === 'Specific Course') {
+                      setNoticeForm({
+                        ...noticeForm,
+                        targetAudience: aud,
+                        targetCourse: selectedClassObj?.department || '',
+                        targetBranch: selectedClassObj?.courseName || '',
+                        targetSemester: selectedClassObj?.semester ? (String(selectedClassObj.semester).toLowerCase().includes('sem') ? selectedClassObj.semester : `Sem ${selectedClassObj.semester}`) : ''
+                      });
+                    } else {
+                      setNoticeForm({ ...noticeForm, targetAudience: aud });
+                    }
+                  }}
+                  className="w-full border border-gray-200 rounded-lg p-2.5 focus:ring-1 focus:ring-primary outline-none"
+                >
+                  <option value="Specific Course">
+                    Selected Class ({selectedClassObj ? `${selectedClassObj.courseName} • Sem ${selectedClassObj.semester}` : 'Current Class'})
+                  </option>
+                  <option value="Targeted Students">Custom Course / Branch / Semester</option>
+                  <option value="All Students">All Students (College-wide)</option>
                   <option value="Specific Department">Specific Department</option>
+                  <option value="All">All (Students & Staff)</option>
                 </select>
               </div>
+
+              {(noticeForm.targetAudience === 'Targeted Students' || noticeForm.targetAudience === 'Specific Course') && (
+                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200/70 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">Course / Class</label>
+                    <select
+                      value={noticeForm.targetCourse}
+                      onChange={e => setNoticeForm({ ...noticeForm, targetCourse: e.target.value })}
+                      className="w-full border border-gray-200 bg-white rounded-lg p-2 text-xs outline-none"
+                    >
+                      <option value="">All Courses</option>
+                      {Array.from(new Set([...filterOpts.courses, selectedClassObj?.department].filter(Boolean))).map(c => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">Branch</label>
+                    <select
+                      value={noticeForm.targetBranch}
+                      onChange={e => setNoticeForm({ ...noticeForm, targetBranch: e.target.value })}
+                      className="w-full border border-gray-200 bg-white rounded-lg p-2 text-xs outline-none"
+                    >
+                      <option value="">All Branches</option>
+                      {Array.from(new Set([...filterOpts.branches, selectedClassObj?.courseName].filter(Boolean))).map(b => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1">Semester</label>
+                    <select
+                      value={noticeForm.targetSemester}
+                      onChange={e => setNoticeForm({ ...noticeForm, targetSemester: e.target.value })}
+                      className="w-full border border-gray-200 bg-white rounded-lg p-2 text-xs outline-none"
+                    >
+                      <option value="">All Semesters</option>
+                      {SEMESTERS.map(sem => <option key={sem} value={sem}>{sem}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold mb-1 text-gray-700">Date of Publishing</label>

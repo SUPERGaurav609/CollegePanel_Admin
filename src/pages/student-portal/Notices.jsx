@@ -38,16 +38,52 @@ const StudentNotices = () => {
       const data = noticesRes.data.data || noticesRes.data || [];
       const isHostelResident = !!hostelRes.data?.allocation;
       const profile = dashRes.data?.student || {};
-      const studentCourse = (profile.course || '').toLowerCase();
-      const studentBranch = (profile.branch || '').toLowerCase();
+      const studentCourse = (profile.course || '').toLowerCase().trim();
+      const studentBranch = (profile.branch || '').toLowerCase().trim();
+      const studentSemNum = parseInt(String(profile.semester || '').replace(/[^0-9]/g, ''), 10) || null;
+
+      const isAllVal = (v) => !v || /^all(\s|$)/i.test(String(v).trim());
 
       const visible = data.filter(n => {
         const aud = n.targetAudience || 'All Students';
-        if (aud === 'All' || aud === 'All Students') return true;
         if (aud === 'Hostel Residents') return isHostelResident;
-        if (aud === 'Specific Course' || aud === 'Specific Department') {
-          const target = (n.department || n.course || '').toLowerCase();
-          return !target || (studentCourse && studentCourse.includes(target)) || (studentBranch && studentBranch.includes(target));
+        if (aud === 'All Staff' || aud === 'All Parents') return false;
+
+        const tCourse = (n.targetCourse || '').toLowerCase().trim();
+        const tBranch = (n.targetBranch || '').toLowerCase().trim();
+        const tSem = (n.targetSemester || '').trim();
+        const tDept = (n.department || n.course || '').toLowerCase().trim();
+
+        const hasCourse = !isAllVal(tCourse);
+        const hasBranch = !isAllVal(tBranch);
+        const hasSem = !isAllVal(tSem);
+
+        if (aud === 'All' || aud === 'All Students') {
+          if (!hasCourse && !hasBranch && !hasSem) return true;
+        }
+
+        if (
+          aud === 'All' ||
+          aud === 'All Students' ||
+          aud === 'Targeted Students' ||
+          aud === 'Specific Course' ||
+          aud === 'Specific Class' ||
+          aud === 'Specific Branch' ||
+          aud === 'Specific Semester' ||
+          aud === 'Specific Department'
+        ) {
+          if (hasCourse && studentCourse !== tCourse && studentBranch !== tCourse) return false;
+          if (hasBranch && studentBranch !== tBranch && studentCourse !== tBranch) return false;
+          if (!hasCourse && !hasBranch && tDept && (aud === 'Specific Course' || aud === 'Specific Department' || aud === 'Specific Class')) {
+            if ((!studentCourse || !studentCourse.includes(tDept)) && (!studentBranch || !studentBranch.includes(tDept))) {
+              return false;
+            }
+          }
+          if (hasSem) {
+            const targetSemNum = parseInt(tSem.replace(/[^0-9]/g, ''), 10) || null;
+            if (targetSemNum && studentSemNum && targetSemNum !== studentSemNum) return false;
+          }
+          return true;
         }
         return false;
       });

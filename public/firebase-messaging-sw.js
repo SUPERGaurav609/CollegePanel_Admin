@@ -2,7 +2,6 @@
 importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js');
 
-// Initialize the Firebase app in the service worker by passing in the messagingSenderId
 const firebaseConfig = {
   apiKey: "AIzaSyCGlmY-ior7xqv_-4PiQcs1CoePb7IDM90",
   authDomain: "collegepanel-1027b.firebaseapp.com",
@@ -15,37 +14,66 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 
-// Retrieve an instance of Firebase Messaging so that it can handle background messages.
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message: ', payload);
+  // Broadcast background message to any open window clients so lists/badges refresh automatically
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    windowClients.forEach((client) => {
+      client.postMessage({ type: 'FCM_BACKGROUND_MESSAGE', payload });
+    });
+  }).catch(() => {});
 
-  const notificationTitle = payload.notification?.title || payload.data?.title || 'DigiCampusPro Notification';
+  // When payload already contains a notification block (or webpush.notification),
+  // Firebase SDK handles showing the OS notification natively—only manually show for data-only payloads.
+  if (payload?.notification) {
+    return;
+  }
+
+  const notificationTitle = payload?.data?.title || 'DigiCampusPro Notification';
   const notificationOptions = {
-    body: payload.notification?.body || payload.data?.body || payload.data?.message || '',
-    icon: payload.notification?.icon || '/DigiCampus Logo.png',
-    badge: '/DigiCampus Logo.png',
-    data: payload.data || {},
+    body: payload?.data?.body || payload?.data?.message || '',
+    icon: '/DigiCampus%20Logo.png',
+    badge: '/DigiCampus%20Logo.png',
+    tag: payload?.data?.tag || payload?.data?.noticeId || payload?.data?.notificationId || 'digicampus-alert',
+    renotify: true,
+    data: payload?.data || {},
     vibrate: [200, 100, 200]
   };
 
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.link || event.notification.data?.click_action || '/';
+  const rawTarget =
+    event.notification?.data?.FCM_MSG?.data?.link ||
+    event.notification?.data?.FCM_MSG?.fcmOptions?.link ||
+    event.notification?.data?.link ||
+    event.notification?.data?.click_action ||
+    '/';
+  const fullTargetUrl = new URL(rawTarget, self.location.origin).href;
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      for (let client of windowClients) {
-        if (client.url.includes(targetUrl) && 'focus' in client) {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if ('navigate' in client && !client.url.includes(rawTarget)) {
+            return client.navigate(fullTargetUrl).then((navClient) => (navClient || client).focus());
+          }
           return client.focus();
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(fullTargetUrl);
       }
     })
   );

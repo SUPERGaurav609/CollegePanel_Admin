@@ -79,16 +79,39 @@ const StudentDashboard = () => {
       setStats(dashStats);
       if (results[2].status === 'fulfilled') {
         const rawNotices = results[2].value.data?.data || results[2].value.data || [];
-        const studentCourse = (dashStats.student?.course || prof?.course || '').toLowerCase();
-        const studentBranch = (dashStats.student?.branch || prof?.branch || '').toLowerCase();
+        const studentCourse = (dashStats.student?.course || prof?.course || '').toLowerCase().trim();
+        const studentBranch = (dashStats.student?.branch || prof?.branch || '').toLowerCase().trim();
+        const studentSemNum = parseInt(String(dashStats.student?.semester || prof?.semester || '').replace(/[^0-9]/g, ''), 10) || null;
+        const isAllVal = (v) => !v || /^all(\s|$)/i.test(String(v).trim());
+
         const visibleNotices = rawNotices.filter(n => {
           if (n.status && n.status !== 'Published') return false;
           const aud = n.targetAudience || 'All Students';
-          if (aud === 'All' || aud === 'All Students') return true;
           if (aud === 'Hostel Residents') return isHostelResident;
-          if (aud === 'Specific Course' || aud === 'Specific Department') {
-            const target = (n.department || n.course || '').toLowerCase();
-            return !target || (studentCourse && studentCourse.includes(target)) || (studentBranch && studentBranch.includes(target));
+          if (aud === 'All Staff' || aud === 'All Parents') return false;
+
+          const tCourse = (n.targetCourse || '').toLowerCase().trim();
+          const tBranch = (n.targetBranch || '').toLowerCase().trim();
+          const tSem = (n.targetSemester || '').trim();
+          const tDept = (n.department || n.course || '').toLowerCase().trim();
+
+          const hasCourse = !isAllVal(tCourse);
+          const hasBranch = !isAllVal(tBranch);
+          const hasSem = !isAllVal(tSem);
+
+          if ((aud === 'All' || aud === 'All Students') && !hasCourse && !hasBranch && !hasSem) return true;
+
+          if (['All', 'All Students', 'Targeted Students', 'Specific Course', 'Specific Class', 'Specific Branch', 'Specific Semester', 'Specific Department'].includes(aud)) {
+            if (hasCourse && studentCourse !== tCourse && studentBranch !== tCourse) return false;
+            if (hasBranch && studentBranch !== tBranch && studentCourse !== tBranch) return false;
+            if (!hasCourse && !hasBranch && tDept && (aud === 'Specific Course' || aud === 'Specific Department' || aud === 'Specific Class')) {
+              if ((!studentCourse || !studentCourse.includes(tDept)) && (!studentBranch || !studentBranch.includes(tDept))) return false;
+            }
+            if (hasSem) {
+              const targetSemNum = parseInt(tSem.replace(/[^0-9]/g, ''), 10) || null;
+              if (targetSemNum && studentSemNum && targetSemNum !== studentSemNum) return false;
+            }
+            return true;
           }
           return false;
         });
@@ -164,6 +187,82 @@ const StudentDashboard = () => {
           </div>
         </div>
         <BookOpen className="absolute right-6 -bottom-4 text-white/5" size={100} />
+      </div>
+
+      {/* ── My Attendance Report Overview (Clear Present Count & %) ── */}
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 md:p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+              <ShieldCheck size={22} />
+            </div>
+            <div>
+              <h2 className="text-[15px] font-black text-gray-800 tracking-tight">My Attendance Report</h2>
+              <p className="text-[12px] text-gray-500">Clear summary of total attended classes and attendance percentage</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/student/attendance')}
+            className="text-[12px] font-bold text-primary hover:bg-primary/5 border border-primary/25 px-3.5 py-2 rounded-xl flex items-center gap-1.5 w-fit transition-colors"
+          >
+            View Subject-wise Report <ChevronRight size={14} />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-center">
+          <div className="col-span-2 sm:col-span-1 p-3.5 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50/70 border border-emerald-200/70">
+            <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Attendance %</p>
+            <p className={`text-2xl font-black mt-0.5 ${
+              (stats.attendancePercentage || 0) >= 75
+                ? 'text-emerald-700'
+                : (stats.attendancePercentage || 0) >= 60
+                ? 'text-amber-600'
+                : 'text-red-600'
+            }`}>
+              {stats.attendancePercentage ?? 0}%
+            </p>
+            <div className="w-full h-1.5 bg-white rounded-full overflow-hidden mt-2">
+              <div
+                className={`h-full rounded-full ${
+                  (stats.attendancePercentage || 0) >= 75
+                    ? 'bg-emerald-500'
+                    : (stats.attendancePercentage || 0) >= 60
+                    ? 'bg-amber-500'
+                    : 'bg-red-500'
+                }`}
+                style={{ width: `${Math.min(100, stats.attendancePercentage || 0)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
+            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Attended (Days)</p>
+            <p className="text-xl font-black text-gray-800 mt-0.5">
+              {stats.attendedClasses ?? stats.presentClasses ?? 0}
+              <span className="text-xs font-semibold text-gray-400 ml-1">/ {stats.totalClasses ?? 0}</span>
+            </p>
+            <p className="text-[11px] text-gray-500 mt-0.5">Present + Late</p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-100">
+            <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Present</p>
+            <p className="text-xl font-black text-emerald-700 mt-0.5">{stats.presentClasses ?? 0}</p>
+            <p className="text-[11px] text-emerald-600/80 mt-0.5">On time</p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-amber-50/50 border border-amber-100">
+            <p className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Late</p>
+            <p className="text-xl font-black text-amber-700 mt-0.5">{stats.lateClasses ?? 0}</p>
+            <p className="text-[11px] text-amber-600/80 mt-0.5">Marked late</p>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-red-50/50 border border-red-100">
+            <p className="text-[10px] font-bold text-red-600 uppercase tracking-wider">Absent</p>
+            <p className="text-xl font-black text-red-600 mt-0.5">{stats.absentClasses ?? 0}</p>
+            <p className="text-[11px] text-red-500/80 mt-0.5">Missed classes</p>
+          </div>
+        </div>
       </div>
 
       {/* ── Dynamic Attendance QR Section ────────────────── */}

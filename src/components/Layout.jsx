@@ -137,6 +137,7 @@ const Layout = ({ children }) => {
     clearMeCache();
     localStorage.removeItem('admin_token');
     localStorage.removeItem('admin_info');
+    window.dispatchEvent(new CustomEvent('auth_changed'));
     
     // Show success message
     toast.success('Logged out successfully!');

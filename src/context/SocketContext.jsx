@@ -68,6 +68,31 @@ export const playNotificationSound = () => {
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
+  const [authVersion, setAuthVersion] = useState(0);
+
+  useEffect(() => {
+    const bumpAuth = () => setAuthVersion((v) => v + 1);
+    window.addEventListener('auth_changed', bumpAuth);
+    window.addEventListener('storage', bumpAuth);
+    return () => {
+      window.removeEventListener('auth_changed', bumpAuth);
+      window.removeEventListener('storage', bumpAuth);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Forward background push events sent from firebase-messaging-sw.js into live bell/lists
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event) => {
+      if (event.data?.type === 'FCM_BACKGROUND_MESSAGE') {
+        window.dispatchEvent(new CustomEvent('live-notification', { detail: event.data.payload }));
+        window.dispatchEvent(new CustomEvent('notices_updated', { detail: event.data.payload }));
+        window.dispatchEvent(new CustomEvent('student_content_updated', { detail: event.data.payload }));
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, []);
 
   useEffect(() => {
     // Pre-unlock audio on user interaction to satisfy browser autoplay policies
@@ -97,6 +122,15 @@ export const SocketProvider = ({ children }) => {
     // Check for admin_token first, then fallback to token
     const token = localStorage.getItem('admin_token') || localStorage.getItem('token');
     const adminInfo = JSON.parse(localStorage.getItem('admin_info') || '{}');
+    if (!token) {
+      setSocket(null);
+      return () => {
+        window.removeEventListener('click', unlockAudio);
+        window.removeEventListener('touchstart', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+        window.removeEventListener('pointerdown', unlockAudio);
+      };
+    }
 
     // Helper to decode JWT
     const parseJwt = (tokenStr) => {
@@ -111,11 +145,10 @@ export const SocketProvider = ({ children }) => {
     const setupFCM = async () => {
       if (!token) return;
       try {
-        const fcmToken = await requestNotificationPermission();
+        const fcmToken = await requestNotificationPermission(import.meta.env.VITE_FIREBASE_VAPID_KEY);
         if (fcmToken) {
-          console.log('Sending FCM device token to backend...');
           await axiosInstance.post('/notifications/fcm-token', { token: fcmToken });
-          console.log('✅ FCM token registered on backend server.');
+          window.dispatchEvent(new CustomEvent('fcm_status_updated', { detail: { enabled: true, token: fcmToken } }));
         }
       } catch (fcmErr) {
         console.warn('FCM registration skipped or failed:', fcmErr.message);
@@ -433,15 +466,17 @@ export const SocketProvider = ({ children }) => {
         }
       });
 
-      newSocket.on('new_notification', (data) => {
-        if (data.type === 'Assignment' || data.type === 'StudyMaterial' || data.type === 'Notice') {
+      const handleGenericNotif = (data) => {
+        if (!data) return;
+        const typeLower = (data.type || '').toLowerCase();
+        if (['assignment', 'studymaterial', 'notice', 'complaint', 'announcement', 'urgent alert', 'reminder', 'academic update', 'event notice'].includes(typeLower)) {
           handleStudentNotification(data);
           return;
         }
-        const key = data.notificationId || data.noticeId || `${data.title || ''}::${data.message || ''}`;
+        const key = data._id || data.notificationId || data.noticeId || `${data.title || ''}::${data.message || ''}`;
         if (!shouldDisplayAlert(key)) return;
         playNotificationSound();
-        toast(data.message, {
+        toast(data.message || data.title || 'New Notification', {
           icon: '🔔',
           duration: 6000,
           style: {
@@ -453,7 +488,10 @@ export const SocketProvider = ({ children }) => {
           },
         });
         window.dispatchEvent(new CustomEvent('live-notification', { detail: data }));
-      });
+      };
+
+      newSocket.on('new_notification', handleGenericNotif);
+      newSocket.on('live_notification', handleGenericNotif);
 
       newSocket.on('teachers_updated', (data) => {
         if (data?.title && shouldDisplayAlert(data.appNo || data.title)) {
@@ -467,11 +505,15 @@ export const SocketProvider = ({ children }) => {
       setSocket(newSocket);
 
       return () => {
+        window.removeEventListener('click', unlockAudio);
+        window.removeEventListener('touchstart', unlockAudio);
+        window.removeEventListener('keydown', unlockAudio);
+        window.removeEventListener('pointerdown', unlockAudio);
         newSocket.disconnect();
         if (typeof unsubscribeFCM === 'function') unsubscribeFCM();
       };
     }
-  }, []);
+  }, [authVersion]);
 
   return (
     <SocketContext.Provider value={socket}>

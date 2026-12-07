@@ -28,6 +28,7 @@ const Login = () => {
       
       localStorage.setItem('admin_token', res.data.token);
       localStorage.setItem('admin_info', JSON.stringify(res.data));
+      window.dispatchEvent(new CustomEvent('auth_changed'));
       
       toast.success('Login successful!');
       

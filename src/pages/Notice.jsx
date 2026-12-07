@@ -17,6 +17,8 @@ const resolveFileUrl = (url) => {
   return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
 };
 
+const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8'];
+
 const Notice = () => {
   const canViewNoticesPage = checkPermission('View Notices') || checkPermission('Manage Notices');
   const canManageNotices = checkPermission('Manage Notices');
@@ -42,6 +44,9 @@ const Notice = () => {
     postedBy: loggedInUserName,
     postedByRole: loggedInUserRole,
     department: '',
+    targetCourse: '',
+    targetBranch: '',
+    targetSemester: '',
     dateOfPublishing: new Date().toISOString().split('T')[0],
     details: '',
     status: 'Published',
@@ -52,6 +57,7 @@ const Notice = () => {
   const [formLoading, setFormLoading] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [courses, setCourses] = useState([]);
+  const [studentFilters, setStudentFilters] = useState({ courses: [], branches: [] });
   const [roles, setRoles] = useState([]);
   const [filterAudience, setFilterAudience] = useState('All Audiences');
   const [filterStatus, setFilterStatus] = useState('All Status');
@@ -59,7 +65,24 @@ const Notice = () => {
   const searchTimeout = useRef(null);
   const didMountSearchRef = useRef(false);
 
-  const uniqueCourses = Array.from(new Set((courses || []).map(c => c.name?.trim()).filter(Boolean)));
+  const uniqueCourses = Array.from(new Set([
+    ...(studentFilters.branches || []),
+    ...(courses || []).map(c => c.name?.trim())
+  ].filter(Boolean))).sort();
+
+  const courseClassOptions = Array.from(new Set([
+    ...(studentFilters.courses || []),
+    ...(departments || []).map(d => d.name?.trim())
+  ].filter(Boolean))).sort();
+
+  const branchOptions = (() => {
+    if (!formData.targetCourse) return uniqueCourses;
+    const matched = (courses || [])
+      .filter(c => (c.department || '').trim().toLowerCase() === formData.targetCourse.trim().toLowerCase())
+      .map(c => c.name?.trim())
+      .filter(Boolean);
+    return matched.length > 0 ? Array.from(new Set(matched)).sort() : uniqueCourses;
+  })();
 
   useEffect(() => {
     if (!canViewNoticesPage) return;
@@ -70,14 +93,19 @@ const Notice = () => {
     if (!canViewNoticesPage) return;
     const fetchOptions = async () => {
       try {
-        const [depRes, courRes, roleRes] = await Promise.all([
+        const [depRes, courRes, roleRes, filtersRes] = await Promise.all([
           axiosInstance.get('/academics/departments'),
           axiosInstance.get('/academics/courses'),
-          axiosInstance.get('/roles/list/all')
+          axiosInstance.get('/roles/list/all'),
+          axiosInstance.get('/students/filters').catch(() => ({ data: {} }))
         ]);
         setDepartments(depRes.data.data || depRes.data || []);
         setCourses(courRes.data.data || courRes.data || []);
         setRoles(roleRes.data.data || ['Admin', 'Principal', 'HOD', 'Teacher', 'Staff']);
+        setStudentFilters({
+          courses: filtersRes.data?.courses || [],
+          branches: filtersRes.data?.branches || []
+        });
       } catch (err) {
         console.error('Failed to fetch options', err);
       }
@@ -137,6 +165,9 @@ const Notice = () => {
       postedBy: loggedInUserName,
       postedByRole: loggedInUserRole,
       department: '',
+      targetCourse: '',
+      targetBranch: '',
+      targetSemester: '',
       dateOfPublishing: new Date().toISOString().split('T')[0],
       details: '',
       status: 'Published',
@@ -161,6 +192,9 @@ const Notice = () => {
       postedBy: notice.postedBy || loggedInUserName,
       postedByRole: notice.postedByRole || loggedInUserRole,
       department: notice.department || '',
+      targetCourse: notice.targetCourse || '',
+      targetBranch: notice.targetBranch || '',
+      targetSemester: notice.targetSemester || '',
       dateOfPublishing: notice.dateOfPublishing ? notice.dateOfPublishing.split('T')[0] : new Date().toISOString().split('T')[0],
       details: notice.details || '',
       status: notice.status || 'Published',
@@ -212,6 +246,9 @@ const Notice = () => {
       payload.append('postedBy', formData.postedBy || loggedInUserName);
       payload.append('postedByRole', formData.postedByRole || loggedInUserRole);
       if (formData.department) payload.append('department', formData.department);
+      payload.append('targetCourse', formData.targetCourse || '');
+      payload.append('targetBranch', formData.targetBranch || '');
+      payload.append('targetSemester', formData.targetSemester || '');
       payload.append('dateOfPublishing', formData.dateOfPublishing ? new Date(formData.dateOfPublishing).toISOString() : new Date().toISOString());
       payload.append('details', formData.details.trim());
       payload.append('status', formData.status || 'Published');
@@ -310,7 +347,9 @@ const Notice = () => {
             className="appearance-none bg-[#F9FAFB] border border-gray-200 text-gray-700 py-2.5 pl-4 pr-10 rounded-lg text-[13px] font-medium focus:outline-none cursor-pointer"
           >
             <option value="All Audiences">All Audiences</option>
+            <option value="All">All (Students & Staff)</option>
             <option value="All Students">All Students</option>
+            <option value="Targeted Students">Targeted (Class/Branch/Sem)</option>
             <option value="All Staff">All Staff</option>
             <option value="All Parents">All Parents</option>
             <option value="Hostel Residents">Hostel Residents</option>
@@ -364,7 +403,19 @@ const Notice = () => {
             ) : notices.length > 0 ? notices.map((notice) => (
               <tr key={notice._id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                 <td className="py-4 px-6 text-[13px] font-medium text-sidebar">{notice.title}</td>
-                <td className="py-4 px-6 text-[13px] font-medium text-gray-600">{notice.targetAudience}</td>
+                <td className="py-4 px-6 text-[13px] font-medium text-gray-600">
+                  <div>{notice.targetAudience}</div>
+                  {(notice.targetCourse || notice.targetBranch || notice.targetSemester || notice.department) && (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {notice.targetCourse && <span className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-[10px] font-semibold">{notice.targetCourse}</span>}
+                      {notice.targetBranch && <span className="px-1.5 py-0.5 bg-gray-100 text-gray-700 rounded text-[10px] font-semibold">{notice.targetBranch}</span>}
+                      {notice.targetSemester && <span className="px-1.5 py-0.5 bg-purple-50 text-purple-700 rounded text-[10px] font-semibold">{notice.targetSemester}</span>}
+                      {!notice.targetCourse && !notice.targetBranch && notice.department && (
+                        <span className="px-1.5 py-0.5 bg-blue-50 text-blue-700 rounded text-[10px] font-semibold">{notice.department}</span>
+                      )}
+                    </div>
+                  )}
+                </td>
                 <td className="py-4 px-6 text-[13px] font-medium text-gray-600">{notice.postedBy}</td>
                 <td className="py-4 px-6 text-[13px] font-medium text-gray-600">{formatDate(notice.dateOfPublishing)}</td>
                 <td className="py-4 px-6">
@@ -469,23 +520,33 @@ const Notice = () => {
                 />
               </div>
 
-              {formData.targetAudience === 'Specific Department' ? (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
-                    <select
-                      value={formData.targetAudience}
-                      onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value, department: '' })}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="All Students">All Students</option>
-                      <option value="All Staff">All Staff</option>
-                      <option value="All Parents">All Parents</option>
-                      <option value="Hostel Residents">Hostel Residents</option>
-                      <option value="Specific Department">Specific Department</option>
-                      <option value="Specific Course">Specific Course</option>
-                    </select>
-                  </div>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
+                  <select
+                    value={formData.targetAudience}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      targetAudience: e.target.value,
+                      department: '',
+                      targetCourse: '',
+                      targetBranch: '',
+                      targetSemester: ''
+                    })}
+                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All">All (Students & Staff Everyone)</option>
+                    <option value="All Students">All Students</option>
+                    <option value="Targeted Students">Targeted (Class / Branch / Semester)</option>
+                    <option value="All Staff">All Staff</option>
+                    <option value="All Parents">All Parents</option>
+                    <option value="Hostel Residents">Hostel Residents</option>
+                    <option value="Specific Department">Specific Department</option>
+                    <option value="Specific Course">Specific Course / Branch</option>
+                  </select>
+                </div>
+
+                {formData.targetAudience === 'Specific Department' && (
                   <div>
                     <label className="block text-[13px] font-semibold text-gray-700 mb-2">Select Department *</label>
                     <select
@@ -494,56 +555,51 @@ const Notice = () => {
                       className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
                     >
                       <option value="">-- Select Department --</option>
-                      {departments.map(d => <option key={d._id} value={d.name}>{d.name}</option>)}
+                      {Array.from(new Set([...departments.map(d => d.name), ...uniqueCourses].filter(Boolean))).sort().map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
                     </select>
                   </div>
-                </div>
-              ) : formData.targetAudience === 'Specific Course' ? (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
-                    <select
-                      value={formData.targetAudience}
-                      onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value, department: '' })}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="All Students">All Students</option>
-                      <option value="All Staff">All Staff</option>
-                      <option value="All Parents">All Parents</option>
-                      <option value="Hostel Residents">Hostel Residents</option>
-                      <option value="Specific Department">Specific Department</option>
-                      <option value="Specific Course">Specific Course</option>
-                    </select>
+                )}
+
+                {(formData.targetAudience === 'Targeted Students' || formData.targetAudience === 'Specific Course' || formData.targetAudience === 'All Students') && (
+                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-gray-600 mb-1">Course / Class</label>
+                      <select
+                        value={formData.targetCourse}
+                        onChange={(e) => setFormData({ ...formData, targetCourse: e.target.value, targetBranch: '' })}
+                        className="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">All Courses</option>
+                        {courseClassOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-gray-600 mb-1">Branch</label>
+                      <select
+                        value={formData.targetBranch}
+                        onChange={(e) => setFormData({ ...formData, targetBranch: e.target.value, department: e.target.value })}
+                        className="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">All Branches</option>
+                        {branchOptions.map(b => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-gray-600 mb-1">Semester</label>
+                      <select
+                        value={formData.targetSemester}
+                        onChange={(e) => setFormData({ ...formData, targetSemester: e.target.value })}
+                        className="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">All Semesters</option>
+                        {SEMESTERS.map(sem => <option key={sem} value={sem}>{sem}</option>)}
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-2">Select Course *</label>
-                    <select
-                      value={formData.department}
-                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="">-- Select Course --</option>
-                      {uniqueCourses.map(courseName => <option key={courseName} value={courseName}>{courseName}</option>)}
-                    </select>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
-                  <select
-                    value={formData.targetAudience}
-                    onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value, department: '' })}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    <option value="All Students">All Students</option>
-                    <option value="All Staff">All Staff</option>
-                    <option value="All Parents">All Parents</option>
-                    <option value="Hostel Residents">Hostel Residents</option>
-                    <option value="Specific Department">Specific Department</option>
-                    <option value="Specific Course">Specific Course</option>
-                  </select>
-                </div>
-              )}
+                )}
+              </div>
 
               {/* Dynamic Auto-populated Creator & Date Info */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3 bg-gradient-to-r from-blue-50/70 to-indigo-50/50 border border-blue-100 rounded-xl text-xs gap-2">
@@ -665,23 +721,33 @@ const Notice = () => {
                 />
               </div>
 
-              {formData.targetAudience === 'Specific Department' ? (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
-                    <select
-                      value={formData.targetAudience}
-                      onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value, department: '' })}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="All Students">All Students</option>
-                      <option value="All Staff">All Staff</option>
-                      <option value="All Parents">All Parents</option>
-                      <option value="Hostel Residents">Hostel Residents</option>
-                      <option value="Specific Department">Specific Department</option>
-                      <option value="Specific Course">Specific Course</option>
-                    </select>
-                  </div>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
+                  <select
+                    value={formData.targetAudience}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      targetAudience: e.target.value,
+                      department: '',
+                      targetCourse: '',
+                      targetBranch: '',
+                      targetSemester: ''
+                    })}
+                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    <option value="All">All (Students & Staff Everyone)</option>
+                    <option value="All Students">All Students</option>
+                    <option value="Targeted Students">Targeted (Class / Branch / Semester)</option>
+                    <option value="All Staff">All Staff</option>
+                    <option value="All Parents">All Parents</option>
+                    <option value="Hostel Residents">Hostel Residents</option>
+                    <option value="Specific Department">Specific Department</option>
+                    <option value="Specific Course">Specific Course / Branch</option>
+                  </select>
+                </div>
+
+                {formData.targetAudience === 'Specific Department' && (
                   <div>
                     <label className="block text-[13px] font-semibold text-gray-700 mb-2">Select Department *</label>
                     <select
@@ -690,56 +756,51 @@ const Notice = () => {
                       className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
                     >
                       <option value="">-- Select Department --</option>
-                      {departments.map(d => <option key={d._id} value={d.name}>{d.name}</option>)}
+                      {Array.from(new Set([...departments.map(d => d.name), ...uniqueCourses].filter(Boolean))).sort().map(name => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
                     </select>
                   </div>
-                </div>
-              ) : formData.targetAudience === 'Specific Course' ? (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
-                    <select
-                      value={formData.targetAudience}
-                      onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value, department: '' })}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="All Students">All Students</option>
-                      <option value="All Staff">All Staff</option>
-                      <option value="All Parents">All Parents</option>
-                      <option value="Hostel Residents">Hostel Residents</option>
-                      <option value="Specific Department">Specific Department</option>
-                      <option value="Specific Course">Specific Course</option>
-                    </select>
+                )}
+
+                {(formData.targetAudience === 'Targeted Students' || formData.targetAudience === 'Specific Course' || formData.targetAudience === 'All Students') && (
+                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[12px] font-semibold text-gray-600 mb-1">Course / Class</label>
+                      <select
+                        value={formData.targetCourse}
+                        onChange={(e) => setFormData({ ...formData, targetCourse: e.target.value, targetBranch: '' })}
+                        className="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">All Courses</option>
+                        {courseClassOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-gray-600 mb-1">Branch</label>
+                      <select
+                        value={formData.targetBranch}
+                        onChange={(e) => setFormData({ ...formData, targetBranch: e.target.value, department: e.target.value })}
+                        className="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">All Branches</option>
+                        {branchOptions.map(b => <option key={b} value={b}>{b}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[12px] font-semibold text-gray-600 mb-1">Semester</label>
+                      <select
+                        value={formData.targetSemester}
+                        onChange={(e) => setFormData({ ...formData, targetSemester: e.target.value })}
+                        className="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-[12px] focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="">All Semesters</option>
+                        {SEMESTERS.map(sem => <option key={sem} value={sem}>{sem}</option>)}
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[13px] font-semibold text-gray-700 mb-2">Select Course *</label>
-                    <select
-                      value={formData.department}
-                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                      className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="">-- Select Course --</option>
-                      {uniqueCourses.map(courseName => <option key={courseName} value={courseName}>{courseName}</option>)}
-                    </select>
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-[13px] font-semibold text-gray-700 mb-2">Target Audience *</label>
-                  <select
-                    value={formData.targetAudience}
-                    onChange={(e) => setFormData({ ...formData, targetAudience: e.target.value, department: '' })}
-                    className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-[13px] focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    <option value="All Students">All Students</option>
-                    <option value="All Staff">All Staff</option>
-                    <option value="All Parents">All Parents</option>
-                    <option value="Hostel Residents">Hostel Residents</option>
-                    <option value="Specific Department">Specific Department</option>
-                    <option value="Specific Course">Specific Course</option>
-                  </select>
-                </div>
-              )}
+                )}
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -867,7 +928,10 @@ const Notice = () => {
                   <DetailRow label="Target Audience" value={selectedNotice.targetAudience} />
                   <DetailRow label="Posted By" value={selectedNotice.postedBy} />
                   <DetailRow label="Role" value={selectedNotice.postedByRole} />
-                  <DetailRow label="Department" value={selectedNotice.department || 'N/A'} />
+                  <DetailRow label="Department / Scope" value={selectedNotice.department || 'N/A'} />
+                  {selectedNotice.targetCourse && <DetailRow label="Target Course" value={selectedNotice.targetCourse} />}
+                  {selectedNotice.targetBranch && <DetailRow label="Target Branch" value={selectedNotice.targetBranch} />}
+                  {selectedNotice.targetSemester && <DetailRow label="Target Semester" value={selectedNotice.targetSemester} />}
                   <DetailRow label="Posted On" value={formatDate(selectedNotice.dateOfPublishing)} />
                 </div>
               </div>
