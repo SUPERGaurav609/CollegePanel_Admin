@@ -1,15 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, FileText, Image as ImageIcon, Link as LinkIcon, Download, Search, AlertCircle, Calendar } from 'lucide-react';
-import axiosInstance from '../../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
-const resolveFileUrl = (url) => {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
-  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+const resolveFileUrl = (url) => getAssetUrl(url);
 
 const StudentNotices = () => {
   const [notices, setNotices] = useState([]);

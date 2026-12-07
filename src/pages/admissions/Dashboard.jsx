@@ -4,6 +4,7 @@ import { CheckCircle, AlertCircle, XCircle, FileText, ArrowRight } from 'lucide-
 import Highcharts from 'highcharts';
 import HighchartsReact from 'highcharts-react-official';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import { checkPermission } from '../../utils/checkPermission';
 import AccessDenied from '../../components/AccessDenied';
@@ -24,7 +25,7 @@ const AdmissionOfficerDashboard = () => {
   const fetchDashboardData = async () => {
     try {
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions/dashboard-stats`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions/dashboard-stats`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setDashboardData(res.data);

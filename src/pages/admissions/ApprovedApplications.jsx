@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Eye, X } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import { checkPermission } from '../../utils/checkPermission';
@@ -25,11 +26,11 @@ const ApprovedApplications = () => {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
       const [res, sesRes] = await Promise.all([
-        axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+        axios.get(`${getApiBaseUrl()}/admissions`, {
           headers: { Authorization: `Bearer ${token}` },
           params: { limit: 1000 }
         }),
-        axios.get(`${import.meta.env.VITE_API_URL}/academics/sessions`, {
+        axios.get(`${getApiBaseUrl()}/academics/sessions`, {
           headers: { Authorization: `Bearer ${token}` }
         }).catch(() => ({ data: [] }))
       ]);

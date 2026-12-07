@@ -1,19 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { X, ExternalLink, CheckCircle } from 'lucide-react';
-import axiosInstance from '../../../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 
-const resolveFileUrl = (url) => {
-  if (!url) return '#';
-  const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    if (url.includes('localhost:') && url.includes('/uploads/')) {
-      return `${baseUrl}${url.substring(url.indexOf('/uploads/'))}`;
-    }
-    return url;
-  }
-  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+const resolveFileUrl = (url) => (url ? getAssetUrl(url) : '#');
 
 const SubmissionsModal = ({ assignment, onClose }) => {
   const [submissions, setSubmissions] = useState([]);

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, CheckCircle, XCircle, AlertCircle, Eye } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl, getAssetUrl } from '../../utils/axiosInstance';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import { checkPermission } from '../../utils/checkPermission';
 import AccessDenied from '../../components/AccessDenied';
@@ -26,7 +27,7 @@ const DocumentVerification = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       // Only show those who have documents to verify
@@ -47,7 +48,7 @@ const DocumentVerification = () => {
     try {
       const token = localStorage.getItem('admin_token');
       await axios.put(
-        `${import.meta.env.VITE_API_URL}/admissions/${admissionId}/documents/${docId}`,
+        `${getApiBaseUrl()}/admissions/${admissionId}/documents/${docId}`,
         { status: newStatus },
         { headers: { Authorization: `Bearer ${token}` } }
       );
@@ -126,7 +127,7 @@ const DocumentVerification = () => {
                           <div className="flex gap-1 mt-3">
                             {doc.url && (
                               <a
-                                href={`${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${doc.url}`}
+                                href={getAssetUrl(doc.url)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-1.5 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors" title="View Document"

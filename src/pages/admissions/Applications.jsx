@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Eye, Check, X } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import { checkPermission } from '../../utils/checkPermission';
@@ -22,7 +23,7 @@ const Applications = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { limit: 1000 } 
       });
@@ -70,7 +71,7 @@ const Applications = () => {
       const token = localStorage.getItem('admin_token');
       
       // Atomically register student AND mark admission Approved/Admitted in one call
-      const regRes = await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}/register`, {
+      const regRes = await axios.put(`${getApiBaseUrl()}/admissions/${appId}/register`, {
         approve: true
       }, {
         headers: { Authorization: `Bearer ${token}` }
@@ -131,7 +132,7 @@ const Applications = () => {
       setActionLoading(true);
       const token = localStorage.getItem('admin_token');
       
-      await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${appId}`, {
+      await axios.put(`${getApiBaseUrl()}/admissions/${appId}`, {
         stage: 'Cancelled',
         status: 'Rejected',
         remarks: reason

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, Eye, Trash2, AlertTriangle, RotateCcw } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import Swal from 'sweetalert2';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
@@ -21,7 +22,7 @@ const RejectedApplications = () => {
   const handleDelete = async () => {
     try {
       const token = localStorage.getItem('admin_token');
-      await axios.delete(`${import.meta.env.VITE_API_URL}/admissions/${appToDelete._id}`, {
+      await axios.delete(`${getApiBaseUrl()}/admissions/${appToDelete._id}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       toast.success('Application deleted successfully');
@@ -49,7 +50,7 @@ const RejectedApplications = () => {
 
     try {
       const token = localStorage.getItem('admin_token');
-      await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${app._id}`, {
+      await axios.put(`${getApiBaseUrl()}/admissions/${app._id}`, {
         stage: 'Application',
         status: 'Pending',
         remarks: ''
@@ -69,7 +70,7 @@ const RejectedApplications = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { limit: 1000 }
       });

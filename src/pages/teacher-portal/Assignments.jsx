@@ -1,22 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { FileText, Plus, X, Users, Upload, Download } from 'lucide-react';
-import axiosInstance from '../../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import ClassSelector from './components/ClassSelector';
 import SubmissionsModal from './components/SubmissionsModal';
 
-const resolveFileUrl = (url) => {
-  if (!url) return '#';
-  const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    if (url.includes('localhost:') && url.includes('/uploads/')) {
-      return `${baseUrl}${url.substring(url.indexOf('/uploads/'))}`;
-    }
-    return url;
-  }
-  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+const resolveFileUrl = (url) => (url ? getAssetUrl(url) : '#');
 
 const Assignments = () => {
   const [selectedClass, setSelectedClass] = useState('');

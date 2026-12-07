@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { GraduationCap, CheckCircle, MapPin, User, Users, BookOpen, ChevronRight, Check, UploadCloud, FileText, Eye, Copy } from 'lucide-react';
 import axios from 'axios';
-import { getAssetUrl } from '../../utils/axiosInstance';
+import { getApiBaseUrl, getAssetUrl } from '../../utils/axiosInstance';
 import { fetchPublicFormOptions, readCachedPublicOptions } from '../../utils/publicFormPrefetch';
 
 const normalizeAdmissionOptions = (data = {}) => ({
@@ -70,7 +70,7 @@ const PublicAdmissionForm = () => {
     
     try {
       setLoading(true);
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/upload`, uploadData);
+      const res = await axios.post(`${getApiBaseUrl()}/upload`, uploadData);
       const fileUrl = res.data.url;
       
       setFormData(prev => {
@@ -105,7 +105,7 @@ const PublicAdmissionForm = () => {
 
     setLoading(true);
     try {
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/admissions/public/${collegeId}`, formData);
+      const res = await axios.post(`${getApiBaseUrl()}/admissions/public/${collegeId}`, formData);
       setAppNo(res.data.appNo);
       setSubmitted(true);
       toast.success('Application submitted successfully!');

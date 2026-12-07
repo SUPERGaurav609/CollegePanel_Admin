@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Download, FileText, BarChart3, ChevronDown } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
@@ -37,7 +38,7 @@ const AdmissionReports = () => {
     const fetchSummary = async () => {
       try {
         const token = localStorage.getItem('admin_token');
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions/dashboard-stats`, {
+        const res = await axios.get(`${getApiBaseUrl()}/admissions/dashboard-stats`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.data.stats) {
@@ -61,7 +62,7 @@ const AdmissionReports = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/reports/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/reports/admissions`, {
         headers: { Authorization: `Bearer ${token}` },
         params: {
           reportType: selectedReport,

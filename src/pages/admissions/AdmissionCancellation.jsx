@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Search, Eye, CheckCircle, XCircle, AlertTriangle, X, User, FileText } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import Swal from 'sweetalert2';
 import toast from 'react-hot-toast';
@@ -24,7 +25,7 @@ const AdmissionCancellation = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       // Fetch all admissions so we can split them into active and cancelled
@@ -71,7 +72,7 @@ const AdmissionCancellation = () => {
         
         try {
           const token = localStorage.getItem('admin_token');
-          await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${app._id}`,
+          await axios.put(`${getApiBaseUrl()}/admissions/${app._id}`,
             { stage: 'Cancelled', status: 'Pending', remarks: result.value },
             { headers: { Authorization: `Bearer ${token}` } }
           );

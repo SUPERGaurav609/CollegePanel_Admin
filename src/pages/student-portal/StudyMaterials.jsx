@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Download, FileText, Video, HelpCircle } from 'lucide-react';
-import axiosInstance from '../../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 
@@ -37,18 +37,7 @@ const StudyMaterials = () => {
     } finally { setLoading(false); }
   };
 
-  const resolveFileUrl = (url) => {
-    if (!url) return '';
-    const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      if (url.includes('localhost:') && url.includes('/uploads/')) {
-        const uploadPath = url.substring(url.indexOf('/uploads/'));
-        return `${baseUrl}${uploadPath}`;
-      }
-      return url;
-    }
-    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
+  const resolveFileUrl = (url) => getAssetUrl(url);
 
   if (loading) {
     return (

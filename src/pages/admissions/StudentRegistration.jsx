@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Eye, CheckCircle, X, UserCheck, Users, ClipboardList, BookOpen } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../../utils/checkPermission';
@@ -30,7 +31,7 @@ const StudentRegistration = () => {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
       // Get admitted students only
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { stage: 'Admitted', limit: 100 }
       });
@@ -45,7 +46,7 @@ const StudentRegistration = () => {
   const fetchAcademics = async () => {
     try {
       const token = localStorage.getItem('admin_token');
-      const semRes = await axios.get(`${import.meta.env.VITE_API_URL}/academics/semesters`, {
+      const semRes = await axios.get(`${getApiBaseUrl()}/academics/semesters`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setSemesters(semRes.data.data || semRes.data || []);
@@ -77,7 +78,7 @@ const StudentRegistration = () => {
       setRegistering(true);
       const token = localStorage.getItem('admin_token');
       await axios.put(
-        `${import.meta.env.VITE_API_URL}/admissions/${selectedAdmission._id}/register`,
+        `${getApiBaseUrl()}/admissions/${selectedAdmission._id}/register`,
         regForm,
         { headers: { Authorization: `Bearer ${token}` } }
       );

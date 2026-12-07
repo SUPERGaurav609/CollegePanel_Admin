@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Bell, Plus, X, Trash2 } from 'lucide-react';
 import Swal from 'sweetalert2';
-import axiosInstance from '../../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import ClassSelector from './components/ClassSelector';
@@ -193,12 +193,12 @@ const Notices = () => {
                       </a>
                     )}
                     {n.pdfs?.map((pdf, idx) => (
-                      <a key={idx} href={`${import.meta.env.VITE_API_URL.replace('/api', '')}${pdf}`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-red-600 bg-red-50 px-3 py-1.5 rounded-lg hover:bg-red-100 transition-colors">
+                      <a key={idx} href={getAssetUrl(pdf)} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-red-600 bg-red-50 px-3 py-1.5 rounded-lg hover:bg-red-100 transition-colors">
                         PDF Document {idx + 1}
                       </a>
                     ))}
                     {n.images?.map((img, idx) => (
-                      <a key={idx} href={`${import.meta.env.VITE_API_URL.replace('/api', '')}${img}`} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition-colors">
+                      <a key={idx} href={getAssetUrl(img)} target="_blank" rel="noopener noreferrer" className="text-[13px] font-semibold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg hover:bg-emerald-100 transition-colors">
                         Attached Image {idx + 1}
                       </a>
                     ))}

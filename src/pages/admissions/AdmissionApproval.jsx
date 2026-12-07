@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, CheckCircle, XCircle, Clock, Eye, X, FileText, User } from 'lucide-react';
 import axios from 'axios';
+import { getApiBaseUrl } from '../../utils/axiosInstance';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import toast from 'react-hot-toast';
 import { checkPermission } from '../../utils/checkPermission';
@@ -31,7 +32,7 @@ const AdmissionApproval = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('admin_token');
-      const res = await axios.get(`${import.meta.env.VITE_API_URL}/admissions`, {
+      const res = await axios.get(`${getApiBaseUrl()}/admissions`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       // Fetch apps that are not yet Admitted or Cancelled
@@ -54,7 +55,7 @@ const AdmissionApproval = () => {
   const updateStage = async (id, stage, status) => {
     try {
       const token = localStorage.getItem('admin_token');
-      await axios.put(`${import.meta.env.VITE_API_URL}/admissions/${id}`,
+      await axios.put(`${getApiBaseUrl()}/admissions/${id}`,
         { stage, status },
         { headers: { Authorization: `Bearer ${token}` } }
       );
