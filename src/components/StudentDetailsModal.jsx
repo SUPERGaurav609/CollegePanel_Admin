@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, User, Calendar, Users, Phone, Mail, MapPin, Building, GraduationCap, BookOpen, Award, CheckCircle, Clock, XCircle, FileText, ExternalLink } from 'lucide-react';
+import { getAssetUrl } from '../utils/axiosInstance';
 
 const StudentDetailsModal = ({ isOpen, onClose, student, actions, type = 'pending' }) => {
   if (!isOpen || !student) return null;
@@ -7,12 +8,7 @@ const StudentDetailsModal = ({ isOpen, onClose, student, actions, type = 'pendin
   const StatusIcon = type === 'approved' ? CheckCircle : type === 'rejected' ? XCircle : Clock;
   const statusColors = type === 'approved' ? 'text-emerald-500 bg-emerald-50' : type === 'rejected' ? 'text-red-500 bg-red-50' : 'text-amber-500 bg-amber-50';
 
-  const resolveUrl = (url) => {
-    if (!url) return '';
-    if (url.startsWith('http://') || url.startsWith('https://')) return url;
-    const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
-    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
+  const resolveUrl = (url) => getAssetUrl(url);
 
   const photoDoc = student.documents?.find(d => (d.name === 'Student Photo' || d.name === 'Photograph') && d.url);
   const otherDocs = (student.documents || []).filter(d => d.name !== 'Student Photo' && d.name !== 'Photograph' && d.url);

@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, CheckCircle, Download, FileText, Upload, RefreshCw, Paperclip } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../components/SkeletonLoader';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import { checkPermission } from '../utils/checkPermission';
 import AccessDenied from '../components/AccessDenied';
 
@@ -376,18 +376,7 @@ const Assignments = () => {
     return new Date(dateString).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
-  const resolveFileUrl = (url) => {
-    if (!url) return '#';
-    const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      if (url.includes('localhost:') && url.includes('/uploads/')) {
-        const uploadPath = url.substring(url.indexOf('/uploads/'));
-        return `${baseUrl}${uploadPath}`;
-      }
-      return url;
-    }
-    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
+  const resolveFileUrl = (url) => (url ? getAssetUrl(url) : '#');
 
   const getSubmissionProgress = (submitted, total) => {
     if (!total || total === 0) return 0;

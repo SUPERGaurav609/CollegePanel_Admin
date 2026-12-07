@@ -4,18 +4,13 @@ import {
   Plus, Search, ChevronDown, X as XIcon,
   ChevronLeft, ChevronRight, BookOpen, Paperclip, Send
 } from 'lucide-react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { checkPermission } from '../utils/checkPermission';
 import AccessDenied from '../components/AccessDenied';
 
-const resolveFileUrl = (url) => {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
-  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+const resolveFileUrl = (url) => getAssetUrl(url);
 
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6', 'Sem 7', 'Sem 8'];
 

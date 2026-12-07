@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getApiBaseUrl } from '../utils/axiosInstance';
 import { fetchMeLite } from '../utils/sessionCache';
 import { requestNotificationPermission, onForegroundMessage } from '../config/firebase';
 
@@ -248,8 +248,8 @@ export const SocketProvider = ({ children }) => {
       const userId = decoded?.id || adminInfo._id;
       let collegeId = adminInfo.collegeId || decoded?.collegeId;
 
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5003/api';
-      const socketUrl = apiUrl.endsWith('/api') ? apiUrl.replace('/api', '') : apiUrl;
+      const apiUrl = getApiBaseUrl();
+      const socketUrl = apiUrl.replace(/\/api\/?$/, '');
       
       const newSocket = io(socketUrl, {
         withCredentials: true,

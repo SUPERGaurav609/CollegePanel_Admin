@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Search, Edit, Trash2, X, AlertTriangle, Eye, ChevronDown } from 'lucide-react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { checkPermission } from '../utils/checkPermission';
@@ -182,12 +182,7 @@ const Hods = () => {
     return [1, '...', pagination.page - 1, pagination.page, pagination.page + 1, '...', totalPages];
   };
 
-  const resolveImageUrl = (url) => {
-    if (!url) return '';
-    if (url.startsWith('http://') || url.startsWith('https://')) return url;
-    const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
-    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
+  const resolveImageUrl = (url) => getAssetUrl(url);
 
   if (!canViewDepts) {
     return <AccessDenied />;

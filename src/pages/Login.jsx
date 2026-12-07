@@ -3,6 +3,7 @@ import { Eye, EyeOff, ExternalLink, Download, Smartphone, CheckCircle2, X, Monit
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { getApiBaseUrl } from '../utils/axiosInstance';
 import { subscribePwaState, triggerPwaInstall } from '../utils/pwaInstall';
 
 const Login = () => {
@@ -46,7 +47,7 @@ const Login = () => {
     e.preventDefault();
     try {
       setLoading(true);
-      const res = await axios.post(`${import.meta.env.VITE_API_URL}/college-admin/login`, { username, password });
+      const res = await axios.post(`${getApiBaseUrl()}/college-admin/login`, { username, password });
       
       localStorage.setItem('admin_token', res.data.token);
       localStorage.setItem('admin_info', JSON.stringify(res.data));

@@ -1,18 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, ChevronDown, Edit, Trash2, X, AlertTriangle, Eye, User, Lock, Upload, Copy } from 'lucide-react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { checkPermission } from '../utils/checkPermission';
 import AccessDenied from '../components/AccessDenied';
 import Swal from 'sweetalert2';
 
-const resolveImageUrl = (url) => {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://')) return url;
-  const baseUrl = (import.meta.env.VITE_API_URL || '').replace('/api', '');
-  return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-};
+const resolveImageUrl = (url) => getAssetUrl(url);
 
 const Employees = () => {
   const canViewEmployees = checkPermission('View Employees') || checkPermission('Manage Employees');

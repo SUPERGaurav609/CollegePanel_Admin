@@ -6,7 +6,7 @@ import {
   User, CheckCircle, UploadCloud, Building2, Briefcase,
   Award, Calendar, Mail, Phone, MapPin, Copy, Check, AlertCircle
 } from 'lucide-react';
-import { getAssetUrl } from '../utils/axiosInstance';
+import { getApiBaseUrl, getAssetUrl } from '../utils/axiosInstance';
 import { fetchPublicFormOptions, readCachedPublicOptions } from '../utils/publicFormPrefetch';
 import MultiSelect from '../components/MultiSelect';
 
@@ -125,7 +125,7 @@ const PublicTeacherForm = () => {
       }
 
       const res = await axios.post(
-        `${import.meta.env.VITE_API_URL}/teachers/public/${collegeId}`,
+        `${getApiBaseUrl()}/teachers/public/${collegeId}`,
         submitData
       );
 

@@ -1,16 +1,34 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
+const DEFAULT_LOCAL_API_URL = 'http://localhost:5003/api';
+const DEFAULT_PROD_API_URL = 'https://collegeerp.thedigicoders.com/api';
+
+export const getApiBaseUrl = () => {
+  const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+  const isEnvLocal = envUrl.includes('localhost') || envUrl.includes('127.0.0.1');
+
+  if (isLocalHost) {
+    return envUrl || DEFAULT_LOCAL_API_URL;
+  }
+  return envUrl && !isEnvLocal ? envUrl : DEFAULT_PROD_API_URL;
+};
+
 const axiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: getApiBaseUrl(),
 });
 
 export const getAssetUrl = (path) => {
   if (!path) return '';
+  const base = getApiBaseUrl().replace(/\/api\/?$/, '');
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:') || path.startsWith('blob:')) {
+    if ((path.includes('localhost:') || path.includes('127.0.0.1:')) && path.includes('/uploads/')) {
+      return `${base}${path.substring(path.indexOf('/uploads/'))}`;
+    }
     return path;
   }
-  const base = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${base}${normalizedPath}`;
 };

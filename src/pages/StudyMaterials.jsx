@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
 import { BookOpen, Plus, Trash2, Link as LinkIcon, Upload, Loader2 } from 'lucide-react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 
 const StudyMaterials = () => {
@@ -40,18 +40,7 @@ const StudyMaterials = () => {
     }
   };
 
-  const resolveFileUrl = (url) => {
-    if (!url) return '#';
-    const baseUrl = (axiosInstance?.defaults?.baseURL || import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      if (url.includes('localhost:') && url.includes('/uploads/')) {
-        const uploadPath = url.substring(url.indexOf('/uploads/'));
-        return `${baseUrl}${uploadPath}`;
-      }
-      return url;
-    }
-    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
-  };
+  const resolveFileUrl = (url) => (url ? getAssetUrl(url) : '#');
 
   const fetchMaterials = async () => {
     try {

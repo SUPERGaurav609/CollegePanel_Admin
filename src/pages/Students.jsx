@@ -3,7 +3,7 @@ import {
   Search, ChevronDown, Eye, ChevronLeft, ChevronRight, Plus, X, 
   Edit2, Trash2, AlertTriangle, Copy, Check, Link as LinkIcon, ExternalLink, QrCode, Download, Share2, MessageCircle } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import axiosInstance from '../utils/axiosInstance';
+import axiosInstance, { getAssetUrl } from '../utils/axiosInstance';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
 import SkeletonLoader from '../components/SkeletonLoader';
@@ -1232,7 +1232,7 @@ const Students = () => {
                           </div>
                         </div>
                         {doc.url ? (
-                          <a href={doc.url.startsWith('http') ? doc.url : `${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${doc.url.startsWith('/') ? doc.url : '/' + doc.url}`} target="_blank" rel="noopener noreferrer" className="mt-auto block w-full text-center px-3 py-2 text-[12px] font-bold text-primary bg-primary/5 border border-primary/20 rounded-lg hover:bg-primary hover:text-white transition-all">
+                          <a href={getAssetUrl(doc.url)} target="_blank" rel="noopener noreferrer" className="mt-auto block w-full text-center px-3 py-2 text-[12px] font-bold text-primary bg-primary/5 border border-primary/20 rounded-lg hover:bg-primary hover:text-white transition-all">
                             View Document
                           </a>
                         ) : (

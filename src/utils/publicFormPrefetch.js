@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getApiBaseUrl } from './axiosInstance';
 
 const inflightRequests = new Map();
 const STORAGE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -32,7 +33,7 @@ export const fetchPublicFormOptions = (kind, collegeId) => {
     : `/admissions/public/${collegeId}/form-options`;
 
   const promise = axios
-    .get(`${import.meta.env.VITE_API_URL}${endpoint}`)
+    .get(`${getApiBaseUrl()}${endpoint}`)
     .then((res) => {
       const data = res.data || {};
       try {

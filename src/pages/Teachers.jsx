@@ -1617,7 +1617,7 @@ const Teachers = () => {
                 <div className="flex items-center gap-4 mb-4">
                   {selectedTeacher.profileImage ? (
                     <img 
-                      src={`${import.meta.env.VITE_API_URL?.replace('/api', '') || ''}${selectedTeacher.profileImage}`}
+                      src={getAssetUrl(selectedTeacher.profileImage)}
                       alt={selectedTeacher.name}
                       className="w-16 h-16 rounded-full object-cover border-2 border-primary"
                     />
